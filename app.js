@@ -137,6 +137,48 @@ function getActiveMembersForMonth(monthKey) {
     return master.filter(m => isMemberActiveInMonth(m, monthKey));
 }
 
+// Synchronize a month's member list with the active master members registry
+function syncMembersForMonth(monthKey, existingMembers = []) {
+    const activeMasterList = getActiveMembersForMonth(monthKey);
+    if (!activeMasterList || activeMasterList.length === 0) {
+        return Array.isArray(existingMembers) ? existingMembers : [];
+    }
+
+    const currentList = Array.isArray(existingMembers) ? existingMembers.map(m => ({ ...m })) : [];
+
+    // Filter out members who are not active in this month
+    const synced = currentList.filter(m => activeMasterList.some(active => active.name === m.name || (active.id && active.id === m.id)));
+
+    // Add active members who are not in the list yet
+    activeMasterList.forEach(am => {
+        const found = synced.find(m => m.name === am.name || (am.id && m.id === am.id));
+        if (!found) {
+            synced.push({
+                id: am.id,
+                name: am.name,
+                meals: 0,
+                bazarDeposit: 0,
+                rent: am.defaultRent || 0,
+                prevAdj: 0,
+                fridgeAdj: 0
+            });
+        } else {
+            if (!found.id && am.id) found.id = am.id;
+            if (found.rent === undefined || found.rent === null) found.rent = am.defaultRent || 0;
+        }
+    });
+
+    // Ensure member ordering based on master list
+    const master = (typeof state !== 'undefined' && state && state.masterMembers) ? state.masterMembers : [];
+    synced.sort((a, b) => {
+        let ia = master.findIndex(o => o.name === a.name || o.id === a.id);
+        let ib = master.findIndex(o => o.name === b.name || o.id === b.id);
+        return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+    });
+
+    return synced;
+}
+
 // Generate clean default month template (all values zero)
 function createEmptyMonthData(monthKey = DEFAULT_ACTIVE_MONTH_KEY) {
     const activeMasterList = getActiveMembersForMonth(monthKey);
@@ -1035,6 +1077,7 @@ async function loadFromFirestore() {
 
         await loadAllMonthsFromFirestore(basePath);
         await loadMonthDataFromFirestore(state.activeMonth);
+        state.members = syncMembersForMonth(state.activeMonth, state.members);
         recalculateAllPreviousMonthBalances();
 
         updateMonthDisplayUI();
@@ -1059,13 +1102,15 @@ async function loadAllMonthsFromFirestore(basePath) {
     }));
 
     monthResults.forEach(({ monthKey, data }) => {
-        if (!data) return;
+        const rawMembers = (data && Array.isArray(data.members)) ? data.members : (state.months[monthKey]?.members || []);
+        const syncedMembers = syncMembersForMonth(monthKey, rawMembers);
+
         state.months[monthKey] = {
-            fixedCosts: { ...createEmptyMonthData(monthKey).fixedCosts, ...(data.fixedCosts || {}) },
-            customAdjLabel: data.customAdjLabel || DEFAULT_CUSTOM_ADJ_LABEL,
-            members: Array.isArray(data.members) ? data.members.map(member => ({ ...member })) : [],
-            notices: Array.isArray(data.notices) ? data.notices.map(notice => ({ ...notice })) : [],
-            transactions: Array.isArray(data.transactions) ? data.transactions.map(transaction => ({ ...transaction })) : []
+            fixedCosts: { ...createEmptyMonthData(monthKey).fixedCosts, ...(data?.fixedCosts || state.months[monthKey]?.fixedCosts || {}) },
+            customAdjLabel: data?.customAdjLabel || state.months[monthKey]?.customAdjLabel || DEFAULT_CUSTOM_ADJ_LABEL,
+            members: syncedMembers,
+            notices: (data && Array.isArray(data.notices)) ? data.notices.map(notice => ({ ...notice })) : (state.months[monthKey]?.notices || []),
+            transactions: (data && Array.isArray(data.transactions)) ? data.transactions.map(transaction => ({ ...transaction })) : (state.months[monthKey]?.transactions || [])
         };
     });
 }
@@ -1082,9 +1127,17 @@ async function loadMonthDataFromFirestore(mKey) {
                 const mDocData = monthSnap.data();
                 if (mDocData.fixedCosts) state.fixedCosts = { ...mDocData.fixedCosts };
                 if (mDocData.customAdjLabel) state.customAdjLabel = mDocData.customAdjLabel;
-                if (Array.isArray(mDocData.members)) state.members = mDocData.members;
+                const rawMembers = Array.isArray(mDocData.members) ? mDocData.members : (state.members || []);
+                state.members = syncMembersForMonth(mKey, rawMembers);
                 if (Array.isArray(mDocData.notices)) state.notices = mDocData.notices;
                 if (Array.isArray(mDocData.transactions)) state.transactions = mDocData.transactions;
+
+                if (mKey !== "2026-01") {
+                    state.members.forEach(m => {
+                        m.prevAdj = calculatePrevMonthBalanceForMember(mKey, m.name);
+                    });
+                }
+                ensureMemberOrder();
 
                 if (!state.months) state.months = {};
                 state.months[mKey] = {
@@ -1130,7 +1183,7 @@ async function loadMonthDataFromFirestore(mKey) {
                 const membersList = [];
                 memSnap.forEach(d => membersList.push(d.data()));
                 if (membersList.length > 0) {
-                    state.members = membersList;
+                    state.members = syncMembersForMonth(mKey, membersList);
                     ensureMemberOrder();
                     membersLoaded = true;
                 }
@@ -1140,17 +1193,29 @@ async function loadMonthDataFromFirestore(mKey) {
         }
 
         if (!membersLoaded) {
-            if (state.months && state.months[mKey] && state.months[mKey].members && state.months[mKey].members.length > 0) {
-                state.members = state.months[mKey].members.map(m => ({ ...m }));
-            } else {
-                state.members = createEmptyMonthData(mKey).members;
-            }
-            if (mKey !== "2026-01") {
-                state.members.forEach(m => {
-                    m.prevAdj = calculatePrevMonthBalanceForMember(mKey, m.name);
-                });
-            }
+            const fallbackMembers = (state.months && state.months[mKey] && state.months[mKey].members && state.months[mKey].members.length > 0)
+                ? state.months[mKey].members
+                : [];
+            state.members = syncMembersForMonth(mKey, fallbackMembers);
+        } else {
+            state.members = syncMembersForMonth(mKey, state.members);
         }
+
+        if (mKey !== "2026-01") {
+            state.members.forEach(m => {
+                m.prevAdj = calculatePrevMonthBalanceForMember(mKey, m.name);
+            });
+        }
+        ensureMemberOrder();
+
+        if (!state.months) state.months = {};
+        state.months[mKey] = {
+            fixedCosts: { ...state.fixedCosts },
+            customAdjLabel: state.customAdjLabel,
+            members: state.members.map(m => ({ ...m })),
+            notices: state.notices.map(n => ({ ...n })),
+            transactions: state.transactions.map(t => ({ ...t }))
+        };
 
         let noticesLoaded = false;
         try {
@@ -1350,18 +1415,13 @@ function submitAddNewMember() {
     if (!state.masterMembers) state.masterMembers = [];
     state.masterMembers.push(newMember);
 
-    // If active in current month, add to state.members
-    if (isMemberActiveInMonth(newMember, state.activeMonth)) {
-        state.members.push({
-            id: newId,
-            name: name,
-            meals: 0,
-            bazarDeposit: 0,
-            rent: defaultRent || 0,
-            prevAdj: 0,
-            fridgeAdj: 0
+    // Sync all existing months in dictionary and active month
+    if (state.months) {
+        Object.keys(state.months).forEach(mKey => {
+            state.months[mKey].members = syncMembersForMonth(mKey, state.months[mKey].members);
         });
     }
+    state.members = syncMembersForMonth(state.activeMonth, state.members);
 
     // Clear form
     $('newMemberName').value = '';
@@ -1409,9 +1469,13 @@ function submitRemoveMember() {
     member.isActive = false;
     member.removedAt = new Date().toISOString();
 
-    // Refresh active month view members
-    const activeMasterList = getActiveMembersForMonth(state.activeMonth);
-    state.members = state.members.filter(m => activeMasterList.some(active => active.name === m.name));
+    // Refresh month view members across months
+    if (state.months) {
+        Object.keys(state.months).forEach(mKey => {
+            state.months[mKey].members = syncMembersForMonth(mKey, state.months[mKey].members);
+        });
+    }
+    state.members = syncMembersForMonth(state.activeMonth, state.members);
 
     saveData();
     closeRemoveMemberModal();
@@ -1429,21 +1493,12 @@ function reactivateMember(memberId) {
     member.isActive = true;
     member.removedAt = null;
 
-    // If active in current month, ensure present in state.members
-    if (isMemberActiveInMonth(member, state.activeMonth)) {
-        const exists = state.members.some(m => m.name === member.name);
-        if (!exists) {
-            state.members.push({
-                id: member.id,
-                name: member.name,
-                meals: 0,
-                bazarDeposit: 0,
-                rent: member.defaultRent || 0,
-                prevAdj: 0,
-                fridgeAdj: 0
-            });
-        }
+    if (state.months) {
+        Object.keys(state.months).forEach(mKey => {
+            state.months[mKey].members = syncMembersForMonth(mKey, state.months[mKey].members);
+        });
     }
+    state.members = syncMembersForMonth(state.activeMonth, state.members);
 
     saveData();
     renderMemberManagerList();
@@ -1719,28 +1774,9 @@ function switchMonth(targetMonthKey) {
     const mData = state.months[targetMonthKey];
     state.fixedCosts = { ...mData.fixedCosts };
     state.customAdjLabel = mData.customAdjLabel || DEFAULT_CUSTOM_ADJ_LABEL;
-    state.members = mData.members.map(m => ({ ...m }));
-    state.notices = mData.notices.map(n => ({ ...n }));
-    state.transactions = mData.transactions.map(t => ({ ...t }));
-
-    // Ensure only members active in target month are present
-    const activeMasterList = getActiveMembersForMonth(targetMonthKey);
-    state.members = state.members.filter(m => activeMasterList.some(active => active.name === m.name));
-
-    // Add any active members who might not be in the month data yet
-    activeMasterList.forEach(am => {
-        if (!state.members.some(m => m.name === am.name)) {
-            state.members.push({
-                id: am.id,
-                name: am.name,
-                meals: 0,
-                bazarDeposit: 0,
-                rent: am.defaultRent || 0,
-                prevAdj: 0,
-                fridgeAdj: 0
-            });
-        }
-    });
+    state.notices = (mData.notices || []).map(n => ({ ...n }));
+    state.transactions = (mData.transactions || []).map(t => ({ ...t }));
+    state.members = syncMembersForMonth(targetMonthKey, mData.members);
 
     // Auto calculate previous month balance for February through December
     if (targetMonthKey !== "2026-01") {
@@ -1748,6 +1784,7 @@ function switchMonth(targetMonthKey) {
             m.prevAdj = calculatePrevMonthBalanceForMember(targetMonthKey, m.name);
         });
     }
+    ensureMemberOrder();
 
     closeAllMonthDropdowns();
     updateMonthDisplayUI();
@@ -1757,6 +1794,13 @@ function switchMonth(targetMonthKey) {
 
     if (window.firebaseDb) {
         loadMonthDataFromFirestore(targetMonthKey).then(() => {
+            state.members = syncMembersForMonth(targetMonthKey, state.members);
+            if (targetMonthKey !== "2026-01") {
+                state.members.forEach(m => {
+                    m.prevAdj = calculatePrevMonthBalanceForMember(targetMonthKey, m.name);
+                });
+            }
+            ensureMemberOrder();
             calculateAll();
             persistLocally();
             updateMonthDisplayUI();
@@ -2257,6 +2301,9 @@ function highlightMemberColumn(memberName) {
 
 // ---------- RENDER: ADMIN INPUTS & SINGLE MEMBER SELECTOR ----------
 function renderDrawerInputs() {
+    if (state && state.masterMembers && state.masterMembers.length > 0) {
+        state.members = syncMembersForMonth(state.activeMonth, state.members);
+    }
     const memberNames = state.members.map(m => m.name);
 
     populateSelect($('txnMemberSelect'), memberNames);
@@ -3326,9 +3373,11 @@ function initApp() {
         const monthKey = `${getCurrentResetYear()}-01`;
         state.activeMonth = monthKey;
         state.fixedCosts = { ...state.months[monthKey].fixedCosts };
-        state.members = state.months[monthKey].members.map(m => ({ ...m }));
+        state.members = syncMembersForMonth(monthKey, state.months[monthKey].members);
         state.notices = [];
         state.transactions = [];
+    } else if (state.activeMonth) {
+        state.members = syncMembersForMonth(state.activeMonth, state.members);
     }
 
     updateMonthDisplayUI();
