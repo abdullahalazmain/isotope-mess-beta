@@ -1198,10 +1198,15 @@ async function loadMonthDataFromFirestore(mKey) {
         }
 
         if (!membersLoaded) {
+            // Try stored month data first, else let masterMembers drive via empty list
             const fallbackMembers = (state.months && state.months[mKey] && state.months[mKey].members && state.months[mKey].members.length > 0)
                 ? state.months[mKey].members
                 : [];
             state.members = syncMembersForMonth(mKey, fallbackMembers);
+            // If sync still returned empty but masterMembers has data, force fresh sync
+            if (state.members.length === 0 && state.masterMembers && state.masterMembers.length > 0) {
+                state.members = syncMembersForMonth(mKey, []);
+            }
         } else {
             state.members = syncMembersForMonth(mKey, state.members);
         }
@@ -1782,6 +1787,11 @@ function switchMonth(targetMonthKey) {
     state.notices = (mData.notices || []).map(n => ({ ...n }));
     state.transactions = (mData.transactions || []).map(t => ({ ...t }));
     state.members = syncMembersForMonth(targetMonthKey, mData.members);
+
+    // If still empty but masterMembers has data, force a fresh sync ignoring stored empty list
+    if (state.members.length === 0 && state.masterMembers && state.masterMembers.length > 0) {
+        state.members = syncMembersForMonth(targetMonthKey, []);
+    }
 
     // Auto calculate previous month balance for February through December
     if (targetMonthKey !== "2026-01") {
