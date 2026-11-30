@@ -1072,8 +1072,12 @@ async function loadFromFirestore() {
 
         try {
             const registrySnap = await getDoc(doc(window.firebaseDb, ...basePath, "messes", MESS_ID, "members", "registry"));
-            if (registrySnap && registrySnap.exists() && Array.isArray(registrySnap.data().list)) {
-                state.masterMembers = registrySnap.data().list;
+            if (registrySnap && registrySnap.exists()) {
+                const regData = registrySnap.data();
+                const list = Array.isArray(regData.list) ? regData.list : (Array.isArray(regData.members) ? regData.members : null);
+                if (list && list.length > 0) {
+                    state.masterMembers = list;
+                }
             }
         } catch (err) {
             console.warn("Firebase members registry load warning:", err);
@@ -1106,6 +1110,67 @@ async function loadAllMonthsFromFirestore(basePath) {
     }));
 
     // Pass 1: Load raw documents into state.months
+    // If masterMembers is empty, intelligently reconstruct it:
+    // Members in the latest month with data are ACTIVE (leaveMonth: null, isActive: true).
+    // Members that only appeared in earlier months are INACTIVE (leaveMonth: last seen month, isActive: false).
+    if (!state.masterMembers || state.masterMembers.length === 0) {
+        let latestMonthKey = null;
+        for (let m = 12; m >= 1; m--) {
+            const k = `${CURRENT_YEAR}-${String(m).padStart(2, '0')}`;
+            const mRes = monthResults.find(r => r.monthKey === k);
+            const mList = mRes && mRes.data && Array.isArray(mRes.data.members) ? mRes.data.members : [];
+            if (mList.length > 0) {
+                latestMonthKey = k;
+                break;
+            }
+        }
+
+        if (latestMonthKey) {
+            const latestRes = monthResults.find(r => r.monthKey === latestMonthKey);
+            const latestList = latestRes && latestRes.data && Array.isArray(latestRes.data.members) ? latestRes.data.members : [];
+            const activeNames = new Set(latestList.map(m => normalizeMemberName(m.name)));
+
+            const memberInfoMap = new Map();
+            monthResults.forEach(({ monthKey, data }) => {
+                const list = data && Array.isArray(data.members) ? data.members : [];
+                list.forEach(m => {
+                    const norm = normalizeMemberName(m.name);
+                    if (!norm) return;
+                    if (!memberInfoMap.has(norm)) {
+                        memberInfoMap.set(norm, {
+                            id: m.id || generateMemberId("2026-01", memberInfoMap.size + 1),
+                            name: m.name,
+                            firstMonth: monthKey,
+                            lastMonth: monthKey,
+                            defaultRent: Number(m.rent || 0),
+                            phone: m.phone || ""
+                        });
+                    } else {
+                        const existing = memberInfoMap.get(norm);
+                        existing.lastMonth = monthKey;
+                        if (m.rent) existing.defaultRent = Number(m.rent);
+                    }
+                });
+            });
+
+            state.masterMembers = [];
+            memberInfoMap.forEach(info => {
+                const isActive = activeNames.has(normalizeMemberName(info.name));
+                state.masterMembers.push({
+                    id: info.id,
+                    name: info.name,
+                    joinMonth: info.firstMonth || "2026-01",
+                    leaveMonth: isActive ? null : info.lastMonth,
+                    defaultRent: info.defaultRent || 0,
+                    phone: info.phone || "",
+                    isActive: isActive,
+                    createdAt: new Date().toISOString(),
+                    removedAt: isActive ? null : new Date().toISOString()
+                });
+            });
+        }
+    }
+
     monthResults.forEach(({ monthKey, data }) => {
         const rawMembers = (data && Array.isArray(data.members)) ? data.members : (state.months[monthKey]?.members || []);
         const syncedMembers = syncMembersForMonth(monthKey, rawMembers);
@@ -1810,6 +1875,9 @@ function switchMonth(targetMonthKey) {
     if (window.firebaseDb) {
         loadMonthDataFromFirestore(targetMonthKey).then(() => {
             state.members = syncMembersForMonth(targetMonthKey, state.members);
+            if (state.members.length === 0 && state.masterMembers && state.masterMembers.length > 0) {
+                state.members = syncMembersForMonth(targetMonthKey, []);
+            }
             if (targetMonthKey !== "2026-01") {
                 state.members.forEach(m => {
                     m.prevAdj = calculatePrevMonthBalanceForMember(targetMonthKey, m.name);
@@ -3352,11 +3420,12 @@ function initApp() {
     if (localData) {
         try {
             const parsed = JSON.parse(localData);
-            const hasSeedMembers = Array.isArray(parsed.masterMembers) && parsed.masterMembers.some(m => m && (m.name || '').trim());
-            const hasSeedTransactions = Array.isArray(parsed.transactions) && parsed.transactions.length > 0;
-            if (hasSeedMembers || hasSeedTransactions) {
-                console.info('Fresh startup mode: ignoring stale local storage seed data.');
-                localStorage.removeItem('isotope_mess_data_v3');
+            const isLegacySeed = !parsed.version && (
+                (Array.isArray(parsed.masterMembers) && parsed.masterMembers.some(m => m && (m.name || '').trim())) ||
+                (Array.isArray(parsed.transactions) && parsed.transactions.length > 0)
+            );
+            if (isLegacySeed) {
+                console.info('Fresh startup mode: ignoring stale legacy local storage seed data.');
                 localStorage.removeItem('isotope_mess_data_v2');
             } else {
                 if (parsed && typeof parsed === 'object') {
