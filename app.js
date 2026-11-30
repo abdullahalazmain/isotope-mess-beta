@@ -146,6 +146,10 @@ function syncMembersForMonth(monthKey, existingMembers = []) {
 
     const currentList = Array.isArray(existingMembers) ? existingMembers.map(m => ({ ...m })) : [];
 
+    if (activeMasterList.length === 0) {
+        return currentList;
+    }
+
     // Filter out members who are not active in this month
     const synced = currentList.filter(m => activeMasterList.some(active => active.name === m.name || (active.id && active.id === m.id)));
 
@@ -1101,6 +1105,7 @@ async function loadAllMonthsFromFirestore(basePath) {
         }
     }));
 
+    // Pass 1: Load raw documents into state.months
     monthResults.forEach(({ monthKey, data }) => {
         const rawMembers = (data && Array.isArray(data.members)) ? data.members : (state.months[monthKey]?.members || []);
         const syncedMembers = syncMembersForMonth(monthKey, rawMembers);
