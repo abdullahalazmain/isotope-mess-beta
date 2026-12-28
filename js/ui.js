@@ -484,14 +484,24 @@ function renderAdminView() {
         <button type="button" class="iso-btn iso-btn--secondary iso-act" data-action="admin-logout">${escapeHtml(t('adminLock'))}</button>
       </div>
 
-      <div class="stack-tight">
-        <div class="t-label muted">${escapeHtml(t('quickActions'))}</div>
-        <div class="quick-actions-grid">
-          <button type="button" class="quick-action-tile iso-act" data-action="admin-tab" data-tab="deposit">${icon('plus', 'icon-sm')}<span>${escapeHtml(t('tabDeposit'))}</span></button>
-          <button type="button" class="quick-action-tile iso-act" data-action="admin-tab" data-tab="bills">${icon('check', 'icon-sm')}<span>${escapeHtml(t('tabBills'))}</span></button>
-          <button type="button" class="quick-action-tile iso-act" data-action="admin-tab" data-tab="edit">${icon('pencil', 'icon-sm')}<span>${escapeHtml(t('tabEdit'))}</span></button>
-          <button type="button" class="quick-action-tile iso-act" data-action="admin-tab" data-tab="notices">${icon('bell', 'icon-sm')}<span>${escapeHtml(t('tabNotices'))}</span></button>
-          <button type="button" class="quick-action-tile iso-act" data-action="open-export-sheet" data-scope="admin">${icon('download', 'icon-sm')}<span>${escapeHtml(t('exportsTitle'))}</span></button>
+      <div class="iso-card stack">
+        <div class="row-between">
+          <div class="t-title-md">${escapeHtml(t('quickActions'))}</div>
+          <div class="row-inline">
+            <button type="button" class="iso-btn iso-btn--primary iso-act" style="min-height:2.25rem;padding:0 var(--space-3);font:var(--label);" data-action="admin-tab" data-tab="deposit">${icon('plus', 'icon-xs')}<span>${escapeHtml(t('tabDeposit'))}</span></button>
+            <button type="button" class="iso-btn iso-btn--secondary iso-act" style="min-height:2.25rem;padding:0 var(--space-3);font:var(--label);" data-action="admin-tab" data-tab="deposit">${icon('receipt', 'icon-xs')}<span>${escapeHtml(t('manageTxns'))}</span></button>
+          </div>
+        </div>
+        <div class="t-caption muted">${escapeHtml(t('billQuickToggles'))}</div>
+        <div class="quick-bill-grid">
+          ${BILL_KEYS.map(key => {
+            const paid = Boolean(state.billStatus[key]);
+            return `
+              <button type="button" class="quick-bill-btn iso-act ${paid ? 'is-paid' : ''}" aria-pressed="${paid}" data-action="quick-toggle-bill" data-key="${key}">
+                <span class="truncate">${escapeHtml(t(key))}</span>
+                <span class="status-dot ${paid ? 'status-dot--paid' : 'status-dot--due'}"></span>
+              </button>`;
+          }).join('')}
         </div>
       </div>
 
@@ -507,9 +517,6 @@ function renderAdminView() {
 
 function renderAdminDepositTab() {
   const names = state.members.map(m => m.name);
-  const now = new Date();
-  const todayStr = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
-  const timeStr = `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
 
   return `
     <div class="admin-grid">
@@ -536,19 +543,23 @@ function renderAdminDepositTab() {
 
           <div class="field-group">
             <label class="field-label">${escapeHtml(t('dateTime'))}</label>
-            <div class="dt-chip-row">
-              <button type="button" class="dt-chip iso-act" data-action="set-dt-preset" data-preset="today">${escapeHtml(t('today'))}</button>
-              <button type="button" class="dt-chip iso-act" data-action="set-dt-preset" data-preset="yesterday">${escapeHtml(t('yesterday'))}</button>
-            </div>
+            <input type="hidden" id="admTxnDateOnly" name="dateOnly" value="">
+            <input type="hidden" id="admTxnTimeOnly" name="timeOnly" value="">
             <div class="form-grid">
-              <input id="admTxnDateOnly" name="dateOnly" type="date" class="iso-field" value="${todayStr}">
-              <input id="admTxnTimeOnly" name="timeOnly" type="time" class="iso-field" value="${timeStr}">
+              <button type="button" class="iso-select-trigger iso-act" style="max-width:none;" data-action="open-date-picker">
+                <span class="row-inline">${icon('calendar', 'icon-sm')}<span id="admTxnDateLabel">${escapeHtml(t('autoNow'))}</span></span>
+                ${icon('chevDown', 'icon-xs')}
+              </button>
+              <button type="button" class="iso-select-trigger iso-act" style="max-width:none;" data-action="open-time-picker">
+                <span class="row-inline">${icon('clock', 'icon-sm')}<span id="admTxnTimeLabel">${escapeHtml(t('autoNow'))}</span></span>
+                ${icon('chevDown', 'icon-xs')}
+              </button>
             </div>
           </div>
 
           <div class="field-group">
             <label class="field-label" for="admTxnNote">${escapeHtml(t('note'))}</label>
-            <input id="admTxnNote" name="note" type="text" class="iso-field" placeholder="bKash / Cash">
+            <input id="admTxnNote" name="note" type="text" class="iso-field" placeholder="${escapeHtml(t('defaultCashNote'))}">
           </div>
           <button type="submit" class="iso-btn iso-btn--primary iso-act">${escapeHtml(t('saveTxn'))}</button>`}
       </form>
@@ -675,13 +686,18 @@ function renderAdminMembersTab() {
   const memberRow = (m) => {
     const isActHere = isMemberActiveInMonth(m, state.activeMonth);
     return `
-      <div class="iso-row">
-        <div class="iso-avatar" aria-hidden="true">${escapeHtml(m.name.charAt(0).toUpperCase())}</div>
-        <div style="min-width:0;">
-          <div class="row-title truncate">${escapeHtml(m.name)}</div>
-          <div class="row-sub">${escapeHtml(formatMonthLabel(m.joinMonth || `${year}-01`, state.lang))}${m.leaveMonth ? ` → ${escapeHtml(formatMonthLabel(m.leaveMonth, state.lang))}` : ''}</div>
+      <div class="mgr-member-card">
+        <div class="row-inline" style="min-width:0;">
+          <div class="iso-avatar iso-avatar--lg" aria-hidden="true">${escapeHtml(m.name.charAt(0).toUpperCase())}</div>
+          <div style="min-width:0;">
+            <div class="t-body" style="font-weight:var(--weight-semibold);">${escapeHtml(m.name)}</div>
+            <div class="mgr-meta-row">
+              <span>${escapeHtml(formatMonthLabel(m.joinMonth || `${year}-01`, state.lang))}${m.leaveMonth ? ` → ${escapeHtml(formatMonthLabel(m.leaveMonth, state.lang))}` : ''}</span>
+              <span class="num">· ${escapeHtml(fmtMoney(m.defaultRent || 0))}</span>
+            </div>
+          </div>
         </div>
-        <div class="row-right">
+        <div class="row-right" style="gap:6px;">
           ${dotPill(isActHere ? 'paid' : 'due', isActHere ? t('active') : t('removed'))}
           ${m.isActive !== false
             ? `<button type="button" class="iso-btn iso-btn--danger iso-act" style="min-height:2rem;padding:0 var(--space-3);font:var(--micro);" data-action="open-remove-member" data-id="${escapeHtml(m.id)}">${escapeHtml(t('remove'))}</button>`
@@ -741,15 +757,23 @@ function renderAdminNoticesTab() {
       </form>
 
       <div class="iso-card stack">
-        <h2 class="t-title-md" style="margin:0;">${escapeHtml(t('notices'))} (${state.notices.length})</h2>
+        <div class="row-between">
+          <h2 class="t-title-md" style="margin:0;">${escapeHtml(t('notices'))}</h2>
+          ${dotPill(state.notices.length > 0 ? 'credit' : 'neutral', String(state.notices.length))}
+        </div>
         ${state.notices.length === 0 ? `<div class="muted t-body">${escapeHtml(t('noNotices'))}</div>` : `
-          <div class="list-group">
-            ${state.notices.map(n => `
-              <div class="iso-row">
-                ${icon('bell', 'icon-sm')}
-                <div style="min-width:0;"><div class="row-title" style="word-break:break-word;">${escapeHtml(n.text)}</div><div class="row-sub">${escapeHtml(n.type || 'info')}</div></div>
-                <button type="button" class="iso-icon-btn iso-act" style="color:var(--status-danger-fg);" data-action="delete-notice" data-id="${escapeHtml(n.id)}" aria-label="${escapeHtml(t('delete'))}">${icon('trash', 'icon-sm')}</button>
-              </div>`).join('')}
+          <div class="stack-tight">
+            ${state.notices.map(n => {
+              const kind = n.type === 'urgent' ? 'due' : n.type === 'warning' ? 'warn' : n.type === 'success' ? 'paid' : 'credit';
+              return `
+                <div class="notice-admin-card">
+                  <div style="flex:1;min-width:0;">
+                    <div class="t-body" style="word-break:break-word;">${escapeHtml(n.text)}</div>
+                    <div style="margin-top:6px;">${dotPill(kind, n.type || 'info')}</div>
+                  </div>
+                  <button type="button" class="iso-icon-btn iso-act" style="width:2.25rem;height:2.25rem;color:var(--status-danger-fg);" data-action="delete-notice" data-id="${escapeHtml(n.id)}" aria-label="${escapeHtml(t('delete'))}">${icon('trash', 'icon-sm')}</button>
+                </div>`;
+            }).join('')}
           </div>`}
       </div>
     </div>`;

@@ -277,12 +277,87 @@ function openRemoveMemberSheet(memberId) {
         <select id="rmLeave" name="leaveMonth" class="iso-field">
           ${months.map(k => `<option value="${k}" ${k === state.activeMonth ? 'selected' : ''}>${escapeHtml(formatMonthLabel(k, state.lang))}</option>`).join('')}
         </select>
+        <span class="t-caption muted">${escapeHtml(t('leaveHint'))}</span>
       </div>
       <div class="modal-actions">
         <button type="button" class="iso-btn iso-btn--secondary iso-act" data-action="close-modal">${escapeHtml(t('cancel'))}</button>
         <button type="submit" class="iso-btn iso-btn--danger iso-act">${escapeHtml(t('remove'))}</button>
       </div>
     </form>`);
+}
+
+let calViewYear = new Date().getFullYear();
+let calViewMonth = new Date().getMonth();
+
+function openDatePickerSheet() {
+  const curVal = document.getElementById('admTxnDateOnly')?.value || '';
+  const today = new Date();
+  if (curVal) {
+    const [y, m] = curVal.split('-').map(Number);
+    if (y && m) { calViewYear = y; calViewMonth = m - 1; }
+  }
+  renderCalendarSheet(curVal, today);
+}
+
+function renderCalendarSheet(selectedStr, today = new Date()) {
+  const firstDay = new Date(calViewYear, calViewMonth, 1).getDay();
+  const daysInMonth = new Date(calViewYear, calViewMonth + 1, 0).getDate();
+  const monthKey = `${calViewYear}-${String(calViewMonth + 1).padStart(2, '0')}`;
+  const weekdays = state.lang === 'bn' ? ['রবি','সোম','মঙ্গল','বুধ','বৃহঃ','শুক্র','শনি'] : ['Su','Mo','Tu','We','Th','Fr','Sa'];
+
+  let cells = '';
+  for (let i = 0; i < firstDay; i++) cells += '<span></span>';
+  for (let d = 1; d <= daysInMonth; d++) {
+    const ds = `${calViewYear}-${String(calViewMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    const isToday = today.getFullYear() === calViewYear && today.getMonth() === calViewMonth && today.getDate() === d;
+    const isSel = selectedStr === ds;
+    cells += `<button type="button" class="cal-day iso-act ${isToday ? 'is-today' : ''}" aria-pressed="${isSel}" data-action="pick-cal-date" data-date="${ds}">${d}</button>`;
+  }
+
+  openSheet(`
+    <div class="modal-head">
+      <h2 class="t-title-lg" style="margin:0;">${escapeHtml(t('pickDate'))}</h2>
+      <button type="button" class="iso-icon-btn iso-act" data-action="close-modal" aria-label="${escapeHtml(t('close'))}">${icon('x')}</button>
+    </div>
+    <div class="cal-head">
+      <button type="button" class="iso-icon-btn iso-act" data-action="cal-nav" data-delta="-1">${icon('chevLeft', 'icon-sm')}</button>
+      <div class="t-title-md">${escapeHtml(formatMonthLabel(monthKey, state.lang))}</div>
+      <button type="button" class="iso-icon-btn iso-act" data-action="cal-nav" data-delta="1">${icon('chevRight', 'icon-sm')}</button>
+    </div>
+    <div class="cal-weekdays">${weekdays.map(w => `<div class="cal-weekday">${w}</div>`).join('')}</div>
+    <div class="cal-days">${cells}</div>`);
+}
+
+function openTimePickerSheet() {
+  const curVal = document.getElementById('admTxnTimeOnly')?.value || '';
+  const now = new Date();
+  const [curH, curM] = curVal ? curVal.split(':').map(Number) : [now.getHours(), now.getMinutes()];
+  const hours = Array.from({ length: 24 }, (_, h) => String(h).padStart(2, '0'));
+  const mins = Array.from({ length: 12 }, (_, i) => String(i * 5).padStart(2, '0'));
+
+  openSheet(`
+    <div class="modal-head">
+      <h2 class="t-title-lg" style="margin:0;">${escapeHtml(t('pickTime'))}</h2>
+      <button type="button" class="iso-icon-btn iso-act" data-action="close-modal" aria-label="${escapeHtml(t('close'))}">${icon('x')}</button>
+    </div>
+    <div class="time-grid">
+      <div class="stack-tight">
+        <div class="t-caption muted" style="text-align:center;">HH</div>
+        <div class="time-col" id="timeHourCol">
+          ${hours.map(h => `<button type="button" class="time-opt iso-act" aria-pressed="${Number(h) === curH}" data-action="pick-time-hour" data-val="${h}">${h}</button>`).join('')}
+        </div>
+      </div>
+      <div class="stack-tight">
+        <div class="t-caption muted" style="text-align:center;">MM</div>
+        <div class="time-col" id="timeMinCol">
+          ${mins.map(m => `<button type="button" class="time-opt iso-act" aria-pressed="${Math.floor(curM / 5) * 5 === Number(m)}" data-action="pick-time-min" data-val="${m}">${m}</button>`).join('')}
+        </div>
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button type="button" class="iso-btn iso-btn--secondary iso-act" data-action="close-modal">${escapeHtml(t('cancel'))}</button>
+      <button type="button" class="iso-btn iso-btn--primary iso-act" data-action="confirm-time-pick">${escapeHtml(t('confirm'))}</button>
+    </div>`);
 }
 
 function openKpiBreakdown(kind) {
@@ -707,14 +782,41 @@ document.addEventListener('click', async (e) => {
   else if (action === 'open-export-sheet') {
     closeMoreDrawer();
     openExportSheet(actionEl.getAttribute('data-scope') || 'personal');
-  } else if (action === 'set-dt-preset') {
-    const preset = actionEl.getAttribute('data-preset');
-    const d = new Date();
-    if (preset === 'yesterday') d.setDate(d.getDate() - 1);
-    const dateInp = document.getElementById('admTxnDateOnly');
-    const timeInp = document.getElementById('admTxnTimeOnly');
-    if (dateInp) dateInp.value = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
-    if (timeInp) timeInp.value = `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
+  } else if (action === 'quick-toggle-bill') {
+    const key = actionEl.getAttribute('data-key');
+    if (BILL_KEYS.includes(key)) {
+      state.billStatus[key] = !Boolean(state.billStatus[key]);
+      await commitSave(false);
+    }
+  } else if (action === 'open-date-picker') openDatePickerSheet();
+  else if (action === 'open-time-picker') openTimePickerSheet();
+  else if (action === 'cal-nav') {
+    const delta = parseInt(actionEl.getAttribute('data-delta'), 10);
+    calViewMonth += delta;
+    if (calViewMonth < 0) { calViewMonth = 11; calViewYear--; }
+    if (calViewMonth > 11) { calViewMonth = 0; calViewYear++; }
+    renderCalendarSheet(document.getElementById('admTxnDateOnly')?.value || '');
+  } else if (action === 'pick-cal-date') {
+    const ds = actionEl.getAttribute('data-date');
+    const inp = document.getElementById('admTxnDateOnly');
+    const lbl = document.getElementById('admTxnDateLabel');
+    if (inp) inp.value = ds;
+    if (lbl) lbl.textContent = ds;
+    closeSheet();
+  } else if (action === 'pick-time-hour') {
+    document.querySelectorAll('#timeHourCol .time-opt').forEach(b => b.setAttribute('aria-pressed', 'false'));
+    actionEl.setAttribute('aria-pressed', 'true');
+  } else if (action === 'pick-time-min') {
+    document.querySelectorAll('#timeMinCol .time-opt').forEach(b => b.setAttribute('aria-pressed', 'false'));
+    actionEl.setAttribute('aria-pressed', 'true');
+  } else if (action === 'confirm-time-pick') {
+    const h = document.querySelector('#timeHourCol .time-opt[aria-pressed="true"]')?.getAttribute('data-val') || String(new Date().getHours()).padStart(2,'0');
+    const m = document.querySelector('#timeMinCol .time-opt[aria-pressed="true"]')?.getAttribute('data-val') || String(new Date().getMinutes()).padStart(2,'0');
+    const inp = document.getElementById('admTxnTimeOnly');
+    const lbl = document.getElementById('admTxnTimeLabel');
+    if (inp) inp.value = `${h}:${m}`;
+    if (lbl) lbl.textContent = `${h}:${m}`;
+    closeSheet();
   } else if (action === 'kpi-breakdown') openKpiBreakdown(actionEl.getAttribute('data-kind'));
   else if (action === 'txn-filter-pill') {
     setTxnFilter(actionEl.getAttribute('data-name') || '');
@@ -888,15 +990,24 @@ document.addEventListener('submit', async (e) => {
     const type = fd.get('txnType') === 'withdraw' ? -1 : 1;
     const rawAmt = Math.abs(sanitizeMoney(fd.get('amount')));
     if (rawAmt <= 0) return;
-    const dOnly = fd.get('dateOnly') ? String(fd.get('dateOnly')) : '';
-    const tOnly = fd.get('timeOnly') ? String(fd.get('timeOnly')) : '00:00';
-    const rawDate = dOnly ? new Date(`${dOnly}T${tOnly}`) : (fd.get('date') ? new Date(String(fd.get('date'))) : new Date());
-    const dateStr = isNaN(rawDate.getTime()) ? new Date().toLocaleDateString('en-GB') : rawDate.toLocaleString('en-GB');
+    const now = new Date();
+    const dOnly = fd.get('dateOnly') ? String(fd.get('dateOnly')).trim() : '';
+    const tOnly = fd.get('timeOnly') ? String(fd.get('timeOnly')).trim() : '';
+    let rawDate = now;
+    if (dOnly) {
+      const timePart = tOnly || `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+      rawDate = new Date(`${dOnly}T${timePart}`);
+    } else if (tOnly) {
+      const datePart = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
+      rawDate = new Date(`${datePart}T${tOnly}`);
+    }
+    const dateStr = isNaN(rawDate.getTime()) ? now.toLocaleString('en-GB') : rawDate.toLocaleString('en-GB');
+    const noteText = sanitizeText(fd.get('note'), 140) || t('defaultCashNote');
     const entry = {
       id,
       member: sanitizeText(fd.get('member'), 80),
       amount: type * rawAmt,
-      note: sanitizeText(fd.get('note'), 140),
+      note: noteText,
       date: dateStr,
     };
     const idx = state.transactions.findIndex(x => String(x.id) === id);
