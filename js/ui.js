@@ -168,7 +168,7 @@ function renderHomeView() {
   const prevColor = prevVal > 0.005 ? 'var(--status-danger-fg)' : prevVal < -0.005 ? 'var(--status-success-fg)' : 'var(--text-primary)';
   const prevTag = prevVal > 0.005 ? t('due') : prevVal < -0.005 ? t('credit') : '';
   const totalOtherAll = metrics.memberRows.reduce((s, r) => s + Number(r.fridgeAdj || 0), 0);
-  const grandTotalBill = metrics.fixedTotal + totalOtherAll;
+  const myTotalBill = Number((metrics.utilitiesPerHead + Number(me.fridgeAdj || 0)).toFixed(2));
 
   // FIXED QUAD ORDER: 1 Meals (TL), 2 Utility (TR), 3 Seat rent (BL), 4 Your bazar (BR)
   return `
@@ -270,7 +270,7 @@ function renderHomeView() {
           <div class="iso-row" style="background:var(--bg-surface-subtle);">
             ${cellGlyph(2, 'k-utility')}
             <div class="row-title" style="font-weight:var(--weight-bold);">${escapeHtml(t('totalBillLabel'))}</div>
-            <div class="t-title-md num" style="font-weight:var(--weight-bold);">${escapeHtml(fmtMoney(grandTotalBill))}</div>
+            <div class="t-title-md num" style="font-weight:var(--weight-bold);">${escapeHtml(fmtMoney(myTotalBill, true))}</div>
           </div>
         </div>
       </div>
@@ -313,7 +313,7 @@ function renderMessView() {
   const activeJump = highlightedMessMember || sel?.name || '';
 
   const totalOtherAll = metrics.memberRows.reduce((s, r) => s + Number(r.fridgeAdj || 0), 0);
-  const grandTotalBill = metrics.fixedTotal + totalOtherAll;
+  const grandTotalBill = Number((metrics.fixedTotal + totalOtherAll).toFixed(2));
   const activeMemberCard = metrics.memberRows.find(m => normalizeName(m.name) === normalizeName(activeJump)) || metrics.memberRows[0];
 
   return `
@@ -532,15 +532,18 @@ function renderAdminView() {
         <button type="button" class="iso-btn iso-btn--secondary iso-act" data-action="admin-logout">${escapeHtml(t('adminLock'))}</button>
       </div>
 
-      <form class="iso-card stack" data-form="quick-bills">
-        <div class="t-title-md">${escapeHtml(t('billQuickToggles'))}</div>
+      <form class="iso-card stack" style="padding:var(--space-3) var(--space-4);gap:var(--space-2);" data-form="quick-bills">
+        <div class="row-between">
+          <div class="t-label" style="font-weight:var(--weight-bold);color:var(--text-primary);">${escapeHtml(t('billQuickToggles'))}</div>
+          <button type="submit" class="iso-btn iso-btn--primary iso-act" style="min-height:2rem;padding:0 var(--space-3);font:var(--micro);">${escapeHtml(t('saveConfirmBills'))}</button>
+        </div>
         <div class="quick-bill-list">
           ${BILL_KEYS.map(key => {
             const paid = Boolean(state.billStatus[key]);
             return `
               <div class="quick-bill-row">
-                <span class="t-body" style="font-weight:var(--weight-medium);">${escapeHtml(t(key))}</span>
-                <label class="iso-switch-wrap">
+                <span class="t-caption truncate" style="font-weight:var(--weight-semibold);color:var(--text-primary);">${escapeHtml(t(key))}</span>
+                <label class="iso-switch-wrap" title="${escapeHtml(paid ? t('billPaid') : t('billPending'))}">
                   <input type="checkbox" class="sr-only iso-switch-input" name="qstatus_${key}" ${paid ? 'checked' : ''}>
                   <span class="iso-switch" aria-hidden="true"></span>
                   <span class="iso-switch-label">${escapeHtml(paid ? t('billPaid') : t('billPending'))}</span>
@@ -548,7 +551,6 @@ function renderAdminView() {
               </div>`;
           }).join('')}
         </div>
-        <button type="submit" class="iso-btn iso-btn--primary iso-act" style="align-self:flex-start;">${escapeHtml(t('saveConfirmBills'))}</button>
       </form>
 
       <button type="button" class="iso-select-trigger iso-act" data-action="open-admin-tab-picker">

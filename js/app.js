@@ -9,8 +9,8 @@ import {
 } from './config.js';
 import {
   loadCacheLocally, loadFromFirestore, loadPrefsLocally,
-  saveAdminPasswordHash, saveAllToFirestore, savePrefsLocally,
-  saveServerDevMode, syncProdToDev,
+  resetYearInFirestore, saveAdminPasswordHash, saveAllToFirestore,
+  savePrefsLocally, saveServerDevMode, syncProdToDev,
 } from './db.js';
 import {
   escapeHtml, isLocalDevHost, normalizeName,
@@ -1254,15 +1254,17 @@ document.addEventListener('submit', async (e) => {
   } else if (kind === 'add-notice') {
     const text = sanitizeText(fd.get('text'), 500);
     if (!text) return;
-    state.notices.push({
-      id: String(Date.now()),
-      text,
-      type: String(fd.get('type') || 'info'),
-      displayMode: String(fd.get('displayMode') || 'board'),
-      createdAt: new Date().toISOString(),
+    const type = String(fd.get('type') || 'info');
+    const displayMode = String(fd.get('displayMode') || 'board');
+    openConfirmSheet(t('confirmActionTitle'), t('confirmSaveMsg'), async () => {
+      state.notices.push({
+        id: String(Date.now()),
+        text, type, displayMode,
+        createdAt: new Date().toISOString(),
+      });
+      form.reset();
+      await commitSave(false);
     });
-    form.reset();
-    await commitSave(false);
   } else if (kind === 'change-pass') {
     const ok = await verifyPassword(fd.get('currPass'), state.adminPasswordHash, state.legacyPassword);
     if (!ok) { showToast(t('wrongPassword'), 'error'); return; }
@@ -1295,7 +1297,14 @@ document.addEventListener('submit', async (e) => {
     state.notices = [];
     state.transactions = [];
     closeSheet();
-    await commitSave(true);
+    state.activeTab = 'home';
+    renderMainView();
+    try {
+      await resetYearInFirestore(year);
+      showToast(`${year} — ${t('savedOk')}`, 'success');
+    } catch (err) {
+      showToast(err.message || 'Reset failed', 'error');
+    }
   }
 });
 

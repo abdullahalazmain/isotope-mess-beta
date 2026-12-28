@@ -487,18 +487,23 @@ button.kpi-card { cursor: pointer; }
   background: var(--brand-primary); color: var(--text-inverse);
 }
 
-/* ---------- Quick Bill Toggle Rows (Switch UI) ---------- */
+/* ---------- Quick Bill Toggle Rows (Compact 2-Column Switch UI) ---------- */
 .quick-bill-list {
   display: grid;
-  gap: var(--space-1) var(--space-4);
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 2px var(--space-3);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 .quick-bill-row {
   display: flex; align-items: center; justify-content: space-between;
-  gap: var(--space-2); padding-block: var(--space-1);
+  gap: var(--space-1); padding-block: 2px;
   border-bottom: var(--line-divider);
+  min-width: 0;
 }
-.quick-bill-row:last-child { border-bottom: 0; }
+.quick-bill-row .iso-switch-wrap { min-height: 2.25rem; gap: 6px; }
+.quick-bill-row .iso-switch { width: 2.5rem; height: 1.5rem; }
+.quick-bill-row .iso-switch::after { width: 1.1rem; height: 1.1rem; top: 2px; left: 2px; }
+.quick-bill-row .iso-switch-input:checked + .iso-switch::after { transform: translateX(0.95rem); }
+.quick-bill-row .iso-switch-label { display: none; }
 
 /* ---------- Step-by-Step Calculation Visualizer ---------- */
 .calc-step-list { display: flex; flex-direction: column; gap: var(--space-2); }

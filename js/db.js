@@ -284,6 +284,67 @@ export async function loadFromFirestore() {
   }
 }
 
+// ---------- Atomic Full-Year Reset in Firestore ----------
+export async function resetYearInFirestore(year) {
+  persistCacheLocally();
+  if (!window.firebaseDb) return { saved: false, reason: 'offline' };
+
+  const targetEnv = resolveSafeEnv(state.developerMode);
+  assertWriteAllowed(targetEnv);
+
+  const { doc, writeBatch } = await getFs();
+  const base = getBasePath(targetEnv);
+  const batch = writeBatch(window.firebaseDb);
+  const now = new Date().toISOString();
+  const activeMonth = `${year}-01`;
+
+  batch.set(doc(window.firebaseDb, ...base), {
+    messId: MESS_ID,
+    name: 'Isotope Mess',
+    activeYear: year,
+    environment: targetEnv,
+    schemaVersion: SCHEMA_VERSION,
+    updatedAt: now,
+  }, { merge: true });
+
+  batch.set(doc(window.firebaseDb, ...base, 'config', 'primary'), {
+    activeMonth,
+    activeYear: year,
+    customAdjLabel: state.customAdjLabel || DEFAULT_CUSTOM_ADJ_LABEL_BN,
+    currency: 'BDT',
+    environment: targetEnv,
+    schemaVersion: SCHEMA_VERSION,
+    updatedAt: now,
+  }, { merge: true });
+
+  batch.set(doc(window.firebaseDb, ...base, 'config', 'members'), {
+    list: [],
+    total: 0,
+    environment: targetEnv,
+    schemaVersion: SCHEMA_VERSION,
+    updatedAt: now,
+  });
+
+  for (let m = 1; m <= 12; m++) {
+    const mKey = `${year}-${String(m).padStart(2, '0')}`;
+    const docData = normalizeMonthDoc(mKey, {
+      monthKey: mKey,
+      fixedCosts: { ...EMPTY_FIXED_COSTS },
+      billStatus: { ...EMPTY_BILL_STATUS },
+      members: [],
+      notices: [],
+      transactions: [],
+    });
+    docData.auditHash = await computeMonthAuditHash(docData);
+    docData.environment = targetEnv;
+    docData.updatedAt = now;
+    batch.set(doc(window.firebaseDb, ...base, 'months', mKey), docData);
+  }
+
+  await batch.commit();
+  return { saved: true, env: targetEnv, year };
+}
+
 // ---------- Safe One-Way Sync: Production -> Dev ----------
 export async function syncProdToDev() {
   if (isLocalDevHost()) {
