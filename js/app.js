@@ -27,6 +27,128 @@ import {
 } from './ui.js';
 
 let pendingOnboardingId = '';
+let pendingConfirmFn = null;
+
+function openConfirmSheet(title, message, onConfirm, isDanger = false) {
+  pendingConfirmFn = onConfirm;
+  openSheet(`
+    <div class="modal-head">
+      <h2 class="t-title-lg" style="margin:0;${isDanger ? 'color:var(--status-danger-fg);' : ''}">${escapeHtml(title)}</h2>
+      <button type="button" class="iso-icon-btn iso-act" data-action="close-modal" aria-label="${escapeHtml(t('close'))}">${icon('x')}</button>
+    </div>
+    <p class="t-body secondary" style="margin:0;">${escapeHtml(message)}</p>
+    <div class="modal-actions">
+      <button type="button" class="iso-btn iso-btn--secondary iso-act" data-action="close-modal">${escapeHtml(t('cancel'))}</button>
+      <button type="button" class="iso-btn ${isDanger ? 'iso-btn--danger' : 'iso-btn--primary'} iso-act" data-action="confirm-yes">${escapeHtml(t('confirm'))}</button>
+    </div>`);
+}
+
+function openOtherReasonSheet(amount = 0) {
+  const label = state.customAdjLabel || t('otherLabel');
+  openSheet(`
+    <div class="modal-head">
+      <h2 class="t-title-lg" style="margin:0;">${escapeHtml(t('otherReasonTitle'))}</h2>
+      <button type="button" class="iso-icon-btn iso-act" data-action="close-modal" aria-label="${escapeHtml(t('close'))}">${icon('x')}</button>
+    </div>
+    <div class="list-group">
+      <div class="iso-row">
+        ${cellGlyph(2, 'k-utility')}
+        <div class="row-title">${escapeHtml(label)}</div>
+        <div class="t-amount num">${escapeHtml(fmtMoney(Number(amount || 0), true))}</div>
+      </div>
+    </div>`);
+}
+
+function openAdminTabPicker() {
+  const tabs = [
+    ['deposit', t('tabDeposit')],
+    ['bills', t('tabBills')],
+    ['edit', t('tabEdit')],
+    ['members', t('tabMembers')],
+    ['notices', t('tabNotices')],
+    ['tools', t('tabTools')],
+  ];
+  openSheet(`
+    <div class="modal-head">
+      <h2 class="t-title-lg" style="margin:0;">${escapeHtml(t('adminPanel'))}</h2>
+      <button type="button" class="iso-icon-btn iso-act" data-action="close-modal" aria-label="${escapeHtml(t('close'))}">${icon('x')}</button>
+    </div>
+    <div class="member-pick-list">
+      ${tabs.map(([id, label]) => `
+        <button type="button" class="member-pick-btn iso-act" data-action="pick-admin-tab" data-tab="${id}">
+          <span class="t-body" style="flex:1;">${escapeHtml(label)}</span>
+          ${icon('chevRight', 'icon-xs')}
+        </button>`).join('')}
+    </div>`);
+}
+
+function openCalcBreakdownSheet() {
+  const m = computeMonthMetrics({
+    fixedCosts: state.fixedCosts, billStatus: state.billStatus,
+    members: state.members, transactions: state.transactions,
+  });
+  const sel = state.members.find(x => x.id === state.currentUserId || normalizeName(x.name) === normalizeName(state.currentUserId)) || state.members[0];
+  const me = m.memberRows.find(r => r.id === sel?.id || normalizeName(r.name) === normalizeName(sel?.name));
+  if (!me) return;
+
+  const net = me.netWithRent;
+  const finalLabel = net > 0.005 ? `${t('netPayableWithRent')} (${t('due')})`
+    : net < -0.005 ? `${t('netPayableWithRent')} (${t('credit')})`
+    : `${t('netPayableWithRent')} (${t('allClear')})`;
+
+  openSheet(`
+    <div class="modal-head">
+      <h2 class="t-title-lg" style="margin:0;">${escapeHtml(t('calcBreakdownTitle'))}</h2>
+      <button type="button" class="iso-icon-btn iso-act" data-action="close-modal" aria-label="${escapeHtml(t('close'))}">${icon('x')}</button>
+    </div>
+    <div class="calc-step-list">
+      <div class="calc-step">
+        <div class="calc-step-label">
+          <span class="t-label">${escapeHtml(t('mealRate'))}</span>
+          <span class="calc-step-sub num">${escapeHtml(fmtMoney(m.totalBazar))} ÷ ${escapeHtml(fmtMeals(m.totalMeals))}</span>
+        </div>
+        <span class="t-amount num">${escapeHtml(fmtMoney(m.mealRate, true))}</span>
+      </div>
+      <div class="calc-step calc-step--op-add">
+        <div class="calc-step-label">
+          <span class="t-label">+ ${escapeHtml(t('meals'))}</span>
+          <span class="calc-step-sub num">${escapeHtml(fmtMeals(me.meals))} × ${escapeHtml(fmtMoney(m.mealRate, true))}</span>
+        </div>
+        <span class="t-amount num">${escapeHtml(fmtMoney(me.mealCost, true))}</span>
+      </div>
+      <div class="calc-step calc-step--op-add">
+        <div class="calc-step-label">
+          <span class="t-label">+ ${escapeHtml(t('utility'))}</span>
+          <span class="calc-step-sub num">${escapeHtml(fmtMoney(m.fixedTotal))} ÷ ${m.memberCount}</span>
+        </div>
+        <span class="t-amount num">${escapeHtml(fmtMoney(me.utilitiesPerHead, true))}</span>
+      </div>
+      <div class="calc-step calc-step--op-add">
+        <div class="calc-step-label"><span class="t-label">+ ${escapeHtml(t('otherLabel'))}</span></div>
+        <span class="t-amount num">${escapeHtml(fmtMoney(me.fridgeAdj, true))}</span>
+      </div>
+      <div class="calc-step calc-step--op-add">
+        <div class="calc-step-label"><span class="t-label">+ ${escapeHtml(t('prevBalance'))}</span></div>
+        <span class="t-amount num">${escapeHtml(fmtMoney(me.prevAdj, true))}</span>
+      </div>
+      <div class="calc-step calc-step--op-add">
+        <div class="calc-step-label"><span class="t-label">+ ${escapeHtml(t('seatRent'))}</span></div>
+        <span class="t-amount num">${escapeHtml(fmtMoney(me.rent))}</span>
+      </div>
+      <div class="calc-step calc-step--op-sub">
+        <div class="calc-step-label"><span class="t-label">− ${escapeHtml(t('yourBazar'))}</span></div>
+        <span class="t-amount num">−${escapeHtml(fmtMoney(me.bazar))}</span>
+      </div>
+      <div class="calc-step calc-step--op-sub">
+        <div class="calc-step-label"><span class="t-label">− ${escapeHtml(t('totalDeposit'))}</span></div>
+        <span class="t-amount num">−${escapeHtml(fmtMoney(me.totalDeposit))}</span>
+      </div>
+      <div class="calc-step calc-step--total">
+        <span class="t-label">${escapeHtml(finalLabel)}</span>
+        <span class="t-kpi num">${escapeHtml(fmtMoney(Math.abs(net), true))}</span>
+      </div>
+    </div>`);
+}
 
 // ---------- Modal / Drawer Shell ----------
 function openSheet(html) {
@@ -249,8 +371,12 @@ function openTxnEditModal(txn = null) {
         <input id="mTxnAmt" name="amount" type="number" step="0.01" inputmode="decimal" class="iso-field" value="${isEdit ? Math.abs(amt) : ''}" required>
       </div>
       <div class="field-group">
+        <label class="field-label" for="mTxnDateStr">${escapeHtml(t('dateTime'))}</label>
+        <input id="mTxnDateStr" name="rawDateStr" type="text" class="iso-field" value="${isEdit ? escapeHtml(txn.date || '') : ''}" placeholder="${escapeHtml(t('autoNow'))}">
+      </div>
+      <div class="field-group">
         <label class="field-label" for="mTxnNote">${escapeHtml(t('note'))}</label>
-        <input id="mTxnNote" name="note" type="text" class="iso-field" value="${isEdit ? escapeHtml(txn.note || '') : ''}">
+        <input id="mTxnNote" name="note" type="text" class="iso-field" value="${isEdit ? escapeHtml(txn.note || '') : ''}" placeholder="${escapeHtml(t('defaultCashNote'))}">
       </div>
       <div class="modal-actions">
         <button type="button" class="iso-btn iso-btn--secondary iso-act" data-action="close-modal">${escapeHtml(t('cancel'))}</button>
@@ -771,13 +897,25 @@ document.addEventListener('click', async (e) => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   } else if (action === 'open-more') openMoreDrawer();
   else if (action === 'close-drawer') closeMoreDrawer();
-  else if (action === 'close-modal') closeSheet();
-  else if (action === 'prev-month') stepMonth(-1);
+  else if (action === 'close-modal') { pendingConfirmFn = null; closeSheet(); }
+  else if (action === 'confirm-yes') {
+    const fn = pendingConfirmFn;
+    pendingConfirmFn = null;
+    closeSheet();
+    if (typeof fn === 'function') await fn();
+  } else if (action === 'prev-month' || action === 'go-prev-month') stepMonth(-1);
   else if (action === 'next-month') stepMonth(1);
   else if (action === 'open-month-picker') openMonthPicker();
   else if (action === 'select-month') switchMonth(actionEl.getAttribute('data-month'));
   else if (action === 'open-notices') openNoticesSheet();
-  else if (action === 'open-mess-member-picker') openMessMemberPicker();
+  else if (action === 'open-other-reason') openOtherReasonSheet(actionEl.getAttribute('data-amount'));
+  else if (action === 'open-calc-breakdown') openCalcBreakdownSheet();
+  else if (action === 'open-admin-tab-picker') openAdminTabPicker();
+  else if (action === 'pick-admin-tab') {
+    setAdminTab(actionEl.getAttribute('data-tab'));
+    closeSheet();
+    renderMainView();
+  } else if (action === 'open-mess-member-picker') openMessMemberPicker();
   else if (action === 'open-txn-filter-picker') openTxnFilterPicker();
   else if (action === 'open-export-sheet') {
     closeMoreDrawer();
@@ -890,24 +1028,30 @@ document.addEventListener('click', async (e) => {
     if (found) openTxnEditModal(found);
   } else if (action === 'delete-txn') {
     const id = actionEl.getAttribute('data-id');
-    state.transactions = state.transactions.filter(tx => String(tx.id) !== String(id));
-    await commitSave(false);
+    openConfirmSheet(t('confirmActionTitle'), t('confirmDeleteMsg'), async () => {
+      state.transactions = state.transactions.filter(tx => String(tx.id) !== String(id));
+      await commitSave(false);
+    }, true);
   } else if (action === 'open-remove-member') {
     openRemoveMemberSheet(actionEl.getAttribute('data-id'));
   } else if (action === 'reactivate-member') {
     const m = state.masterMembers.find(x => x.id === actionEl.getAttribute('data-id'));
     if (m) {
-      m.isActive = true;
-      m.leaveMonth = null;
-      m.removedAt = null;
-      Object.keys(state.months).forEach(k => { state.months[k].members = syncMembersForMonth(k, state.months[k].members); });
-      state.members = syncMembersForMonth(state.activeMonth, state.members);
-      await commitSave(true);
+      openConfirmSheet(t('confirmActionTitle'), t('confirmReactivateMsg'), async () => {
+        m.isActive = true;
+        m.leaveMonth = null;
+        m.removedAt = null;
+        Object.keys(state.months).forEach(k => { state.months[k].members = syncMembersForMonth(k, state.months[k].members); });
+        state.members = syncMembersForMonth(state.activeMonth, state.members);
+        await commitSave(true);
+      });
     }
   } else if (action === 'delete-notice') {
     const id = actionEl.getAttribute('data-id');
-    state.notices = state.notices.filter(n => String(n.id) !== String(id));
-    await commitSave(false);
+    openConfirmSheet(t('confirmActionTitle'), t('confirmDeleteMsg'), async () => {
+      state.notices = state.notices.filter(n => String(n.id) !== String(id));
+      await commitSave(false);
+    }, true);
   } else if (action === 'export-csv') { closeSheet(); exportCSV(actionEl.getAttribute('data-scope') || 'personal'); }
   else if (action === 'export-excel') { closeSheet(); exportExcel(actionEl.getAttribute('data-scope') || 'personal'); }
   else if (action === 'export-json') { closeSheet(); exportJSON(actionEl.getAttribute('data-scope') || 'personal'); }
@@ -985,6 +1129,15 @@ document.addEventListener('submit', async (e) => {
     closeSheet();
     state.activeTab = 'admin';
     renderMainView();
+  } else if (kind === 'quick-bills') {
+    const nextStatus = {};
+    for (const k of BILL_KEYS) {
+      nextStatus[k] = Boolean(form.elements[`qstatus_${k}`]?.checked);
+    }
+    openConfirmSheet(t('confirmActionTitle'), t('confirmSaveMsg'), async () => {
+      state.billStatus = nextStatus;
+      await commitSave(false);
+    });
   } else if (kind === 'deposit' || kind === 'txn-modal') {
     const id = fd.get('id') ? String(fd.get('id')) : String(Date.now());
     const type = fd.get('txnType') === 'withdraw' ? -1 : 1;
@@ -993,15 +1146,21 @@ document.addEventListener('submit', async (e) => {
     const now = new Date();
     const dOnly = fd.get('dateOnly') ? String(fd.get('dateOnly')).trim() : '';
     const tOnly = fd.get('timeOnly') ? String(fd.get('timeOnly')).trim() : '';
-    let rawDate = now;
-    if (dOnly) {
-      const timePart = tOnly || `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
-      rawDate = new Date(`${dOnly}T${timePart}`);
-    } else if (tOnly) {
-      const datePart = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
-      rawDate = new Date(`${datePart}T${tOnly}`);
+    const manualDateStr = fd.get('rawDateStr') ? String(fd.get('rawDateStr')).trim() : '';
+    let dateStr = '';
+    if (manualDateStr) {
+      dateStr = manualDateStr;
+    } else {
+      let rawDate = now;
+      if (dOnly) {
+        const timePart = tOnly || `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+        rawDate = new Date(`${dOnly}T${timePart}`);
+      } else if (tOnly) {
+        const datePart = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
+        rawDate = new Date(`${datePart}T${tOnly}`);
+      }
+      dateStr = isNaN(rawDate.getTime()) ? now.toLocaleString('en-GB') : rawDate.toLocaleString('en-GB');
     }
-    const dateStr = isNaN(rawDate.getTime()) ? now.toLocaleString('en-GB') : rawDate.toLocaleString('en-GB');
     const noteText = sanitizeText(fd.get('note'), 140) || t('defaultCashNote');
     const entry = {
       id,
@@ -1010,15 +1169,16 @@ document.addEventListener('submit', async (e) => {
       note: noteText,
       date: dateStr,
     };
-    const idx = state.transactions.findIndex(x => String(x.id) === id);
-    if (idx >= 0) state.transactions[idx] = entry;
-    else state.transactions.push(entry);
-    closeSheet();
-    await commitSave(false);
+    openConfirmSheet(t('confirmActionTitle'), t('confirmSaveMsg'), async () => {
+      const idx = state.transactions.findIndex(x => String(x.id) === id);
+      if (idx >= 0) state.transactions[idx] = entry;
+      else state.transactions.push(entry);
+      await commitSave(false);
+    });
   } else if (kind === 'bills') {
     const wCount = sanitizeMoney(fd.get('waterBottleCount'));
     const wPrice = sanitizeMoney(fd.get('waterBottlePrice'));
-    state.fixedCosts = {
+    const nextFixed = {
       electricity: sanitizeMoney(fd.get('electricity')),
       gas: sanitizeMoney(fd.get('gas')),
       waterBottleCount: wCount,
@@ -1028,7 +1188,7 @@ document.addEventListener('submit', async (e) => {
       khala: sanitizeMoney(fd.get('khala')),
       waste: sanitizeMoney(fd.get('waste')),
     };
-    state.billStatus = {
+    const nextStatus = {
       electricity: form.elements.status_electricity.checked,
       gas: form.elements.status_gas.checked,
       waterBill: form.elements.status_waterBill.checked,
@@ -1036,20 +1196,30 @@ document.addEventListener('submit', async (e) => {
       khala: form.elements.status_khala.checked,
       waste: form.elements.status_waste.checked,
     };
-    state.customAdjLabel = sanitizeText(fd.get('customAdjLabel'), 60) || DEFAULT_CUSTOM_ADJ_LABEL_BN;
-    await commitSave(true);
+    const nextLabel = sanitizeText(fd.get('customAdjLabel'), 60) || DEFAULT_CUSTOM_ADJ_LABEL_BN;
+    openConfirmSheet(t('confirmActionTitle'), t('confirmSaveMsg'), async () => {
+      state.fixedCosts = nextFixed;
+      state.billStatus = nextStatus;
+      state.customAdjLabel = nextLabel;
+      await commitSave(true);
+    });
   } else if (kind === 'edit-member') {
     const name = String(fd.get('name'));
     const m = state.members.find(x => x.name === name);
     if (!m) return;
-    m.meals = sanitizeMeals(fd.get('meals'));
-    m.bazarDeposit = sanitizeMoney(fd.get('bazarDeposit'));
-    m.rent = sanitizeMoney(fd.get('rent'));
-    m.fridgeAdj = sanitizeMoney(fd.get('fridgeAdj'), { allowNegative: true });
-    if (state.activeMonth.endsWith('-01') && form.elements.prevAdj) {
-      m.prevAdj = sanitizeMoney(fd.get('prevAdj'), { allowNegative: true });
-    }
-    await commitSave(false);
+    const vals = {
+      meals: sanitizeMeals(fd.get('meals')),
+      bazarDeposit: sanitizeMoney(fd.get('bazarDeposit')),
+      rent: sanitizeMoney(fd.get('rent')),
+      fridgeAdj: sanitizeMoney(fd.get('fridgeAdj'), { allowNegative: true }),
+      prevAdj: (state.activeMonth.endsWith('-01') && form.elements.prevAdj)
+        ? sanitizeMoney(fd.get('prevAdj'), { allowNegative: true })
+        : m.prevAdj,
+    };
+    openConfirmSheet(t('confirmActionTitle'), t('confirmSaveMsg'), async () => {
+      Object.assign(m, vals);
+      await commitSave(false);
+    });
   } else if (kind === 'add-member') {
     const name = sanitizeText(fd.get('name'), 80);
     if (!name) return;
@@ -1057,17 +1227,20 @@ document.addEventListener('submit', async (e) => {
       showToast('Member already exists', 'error'); return;
     }
     const joinMonth = String(fd.get('joinMonth') || state.activeMonth);
-    const id = generateMemberId(joinMonth, state.masterMembers.length + 1);
-    state.masterMembers.push({
-      id, name, joinMonth, leaveMonth: null,
-      defaultRent: sanitizeMoney(fd.get('defaultRent')),
-      phone: sanitizeText(fd.get('phone'), 25),
-      isActive: true, createdAt: new Date().toISOString(), removedAt: null,
+    const defaultRent = sanitizeMoney(fd.get('defaultRent'));
+    const phone = sanitizeText(fd.get('phone'), 25);
+    openConfirmSheet(t('confirmActionTitle'), t('confirmAddMemberMsg'), async () => {
+      const id = generateMemberId(joinMonth, state.masterMembers.length + 1);
+      state.masterMembers.push({
+        id, name, joinMonth, leaveMonth: null,
+        defaultRent, phone, isActive: true,
+        createdAt: new Date().toISOString(), removedAt: null,
+      });
+      Object.keys(state.months).forEach(k => { state.months[k].members = syncMembersForMonth(k, state.months[k].members); });
+      state.members = syncMembersForMonth(state.activeMonth, state.members);
+      form.reset();
+      await commitSave(true);
     });
-    Object.keys(state.months).forEach(k => { state.months[k].members = syncMembersForMonth(k, state.months[k].members); });
-    state.members = syncMembersForMonth(state.activeMonth, state.members);
-    form.reset();
-    await commitSave(true);
   } else if (kind === 'remove-member') {
     const m = state.masterMembers.find(x => x.id === String(fd.get('id')));
     if (!m) return;

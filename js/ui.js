@@ -163,6 +163,12 @@ function renderHomeView() {
       : dotPill('paid', t('allClear'));
 
   const myTxns = (state.transactions || []).filter(tx => normalizeName(tx.member) === normalizeName(me.name));
+  const isJan = state.activeMonth.endsWith('-01');
+  const prevVal = Number(me.prevAdj || 0);
+  const prevColor = prevVal > 0.005 ? 'var(--status-danger-fg)' : prevVal < -0.005 ? 'var(--status-success-fg)' : 'var(--text-primary)';
+  const prevTag = prevVal > 0.005 ? t('due') : prevVal < -0.005 ? t('credit') : '';
+  const totalOtherAll = metrics.memberRows.reduce((s, r) => s + Number(r.fridgeAdj || 0), 0);
+  const grandTotalBill = metrics.fixedTotal + totalOtherAll;
 
   // FIXED QUAD ORDER: 1 Meals (TL), 2 Utility (TR), 3 Seat rent (BL), 4 Your bazar (BR)
   return `
@@ -180,14 +186,15 @@ function renderHomeView() {
           <div class="hero-balance">
             ${pill}
             <div class="hero-figure num">${escapeHtml(fmtMoney(Math.abs(net), true))}</div>
+            <button type="button" class="iso-btn iso-btn--quiet iso-act" style="min-height:auto;padding:0;font:var(--caption);color:var(--text-secondary);" data-action="open-calc-breakdown">${escapeHtml(t('howCalculated'))}</button>
           </div>
         </div>
 
         <div class="hero-meta-bar">
-          <div class="hero-stat">
-            <span class="hero-stat-label">${escapeHtml(t('mealRate'))}</span>
-            <span class="hero-stat-value num">${escapeHtml(fmtMoney(metrics.mealRate, true))}</span>
-          </div>
+          <button type="button" class="hero-stat-btn iso-act" data-action="go-prev-month" ${isJan ? 'disabled' : ''}>
+            <span class="hero-stat-label row-inline" style="gap:2px;">${escapeHtml(t('prevBalance'))}${isJan ? '' : icon('chevRight', 'icon-xs')}</span>
+            <span class="hero-stat-value num" style="color:${prevColor};">${escapeHtml(fmtMoney(Math.abs(prevVal), true))}${prevTag ? ` <span class="t-caption">(${escapeHtml(prevTag)})</span>` : ''}</span>
+          </button>
           <div class="hero-stat" style="align-items:flex-end;">
             <span class="hero-stat-label">${escapeHtml(t('totalDeposit'))}</span>
             <span class="hero-stat-value num">${escapeHtml(fmtMoney(me.totalDeposit))}</span>
@@ -250,6 +257,21 @@ function renderHomeView() {
               </div>
               <div class="t-amount num">${escapeHtml(fmtMoney(metrics.perHead[key], true))}</div>
             </div>`).join('')}
+          <div class="iso-row">
+            ${cellGlyph(2, 'k-utility')}
+            <div style="min-width:0;">
+              <button type="button" class="info-inline-btn row-title" data-action="open-other-reason" data-amount="${me.fridgeAdj}">
+                <span>${escapeHtml(t('otherLabel'))}</span>${icon('chevRight', 'icon-xs')}
+              </button>
+              <div class="row-sub num">${escapeHtml(t('total'))}: ${escapeHtml(fmtMoney(totalOtherAll))}</div>
+            </div>
+            <div class="t-amount num">${escapeHtml(fmtMoney(me.fridgeAdj, true))}</div>
+          </div>
+          <div class="iso-row" style="background:var(--bg-surface-subtle);">
+            ${cellGlyph(2, 'k-utility')}
+            <div class="row-title" style="font-weight:var(--weight-bold);">${escapeHtml(t('totalBillLabel'))}</div>
+            <div class="t-title-md num" style="font-weight:var(--weight-bold);">${escapeHtml(fmtMoney(grandTotalBill))}</div>
+          </div>
         </div>
       </div>
 
@@ -290,6 +312,8 @@ function renderMessView() {
   const billsPaidCount = BILL_KEYS.filter(k => Boolean(metrics.billStatus[k])).length;
   const activeJump = highlightedMessMember || sel?.name || '';
 
+  const totalOtherAll = metrics.memberRows.reduce((s, r) => s + Number(r.fridgeAdj || 0), 0);
+  const grandTotalBill = metrics.fixedTotal + totalOtherAll;
   const activeMemberCard = metrics.memberRows.find(m => normalizeName(m.name) === normalizeName(activeJump)) || metrics.memberRows[0];
 
   return `
@@ -334,6 +358,21 @@ function renderMessView() {
                 </div>
               </div>`;
           }).join('')}
+          <div class="iso-row">
+            ${cellGlyph(2, 'k-utility')}
+            <div style="min-width:0;">
+              <button type="button" class="info-inline-btn row-title" data-action="open-other-reason" data-amount="${totalOtherAll}">
+                <span>${escapeHtml(t('otherLabel'))}</span>${icon('chevRight', 'icon-xs')}
+              </button>
+              <div class="row-sub num">${escapeHtml(t('perHead'))}: ${escapeHtml(fmtMoney(totalOtherAll / (metrics.memberCount || 1), true))}</div>
+            </div>
+            <div class="t-amount num">${escapeHtml(fmtMoney(totalOtherAll))}</div>
+          </div>
+          <div class="iso-row" style="background:var(--bg-surface-subtle);">
+            ${cellGlyph(2, 'k-utility')}
+            <div class="row-title" style="font-weight:var(--weight-bold);">${escapeHtml(t('totalBillLabel'))}</div>
+            <div class="t-title-md num" style="font-weight:var(--weight-bold);">${escapeHtml(fmtMoney(grandTotalBill))}</div>
+          </div>
         </div>
       </div>
 
@@ -366,13 +405,15 @@ function renderMessView() {
                       <div class="t-label muted num">${escapeHtml(fmtMeals(m.meals))} ${escapeHtml(t('meals'))}</div>
                     </div>
                   </div>
-                  ${dotPill(due ? 'due' : credit ? 'credit' : 'paid', due ? t('due') : credit ? t('credit') : t('allClear'))}
                 </div>
 
-                <div class="member-card-net">
+                <div class="member-card-net" style="align-items:center;">
                   <div>
                     <div class="t-caption muted">${escapeHtml(t('netPayableWithRent'))}</div>
                     <div class="t-kpi num" style="font-size:1.75rem;">${escapeHtml(fmtMoney(Math.abs(m.netWithRent), true))}</div>
+                  </div>
+                  <div class="t-title-lg" style="font-weight:var(--weight-bold);color:${due ? 'var(--status-danger-fg)' : credit ? 'var(--status-info-fg)' : 'var(--status-success-fg)'};">
+                    ${escapeHtml(due ? t('due') : credit ? t('credit') : t('allClear'))}
                   </div>
                 </div>
 
@@ -383,7 +424,12 @@ function renderMessView() {
                   <div class="mini-stat"><span class="mini-stat-label">${escapeHtml(t('totalDeposit'))}</span><span class="mini-stat-value num">${escapeHtml(fmtMoney(m.totalDeposit))}</span></div>
                   <div class="mini-stat"><span class="mini-stat-label">${escapeHtml(t('seatRent'))}</span><span class="mini-stat-value num">${escapeHtml(fmtMoney(m.rent))}</span></div>
                   <div class="mini-stat"><span class="mini-stat-label">${escapeHtml(t('prevBalance'))}</span><span class="mini-stat-value num">${escapeHtml(fmtMoney(m.prevAdj, true))}</span></div>
-                  <div class="mini-stat"><span class="mini-stat-label">${escapeHtml(customLabel)}</span><span class="mini-stat-value num">${escapeHtml(fmtMoney(m.fridgeAdj, true))}</span></div>
+                  <div class="mini-stat">
+                    <button type="button" class="info-inline-btn mini-stat-label" data-action="open-other-reason" data-amount="${m.fridgeAdj}">
+                      <span>${escapeHtml(t('otherLabel'))}</span>${icon('chevRight', 'icon-xs')}
+                    </button>
+                    <span class="mini-stat-value num">${escapeHtml(fmtMoney(m.fridgeAdj, true))}</span>
+                  </div>
                   <div class="mini-stat"><span class="mini-stat-label">${escapeHtml(t('totalExpenseNoRent'))}</span><span class="mini-stat-value num">${escapeHtml(fmtMoney(m.totalExpenseNoRent, true))}</span></div>
                 </div>
               </article>`;
@@ -477,6 +523,8 @@ function renderAdminView() {
   else if (activeAdminTab === 'notices') panel = renderAdminNoticesTab();
   else if (activeAdminTab === 'tools') panel = renderAdminToolsTab();
 
+  const activeTabLabel = (tabs.find(([id]) => id === activeAdminTab) || tabs[0])[1];
+
   return `
     <section class="stack-section">
       <div class="row-between">
@@ -484,32 +532,29 @@ function renderAdminView() {
         <button type="button" class="iso-btn iso-btn--secondary iso-act" data-action="admin-logout">${escapeHtml(t('adminLock'))}</button>
       </div>
 
-      <div class="iso-card stack">
-        <div class="row-between">
-          <div class="t-title-md">${escapeHtml(t('quickActions'))}</div>
-          <div class="row-inline">
-            <button type="button" class="iso-btn iso-btn--primary iso-act" style="min-height:2.25rem;padding:0 var(--space-3);font:var(--label);" data-action="admin-tab" data-tab="deposit">${icon('plus', 'icon-xs')}<span>${escapeHtml(t('tabDeposit'))}</span></button>
-            <button type="button" class="iso-btn iso-btn--secondary iso-act" style="min-height:2.25rem;padding:0 var(--space-3);font:var(--label);" data-action="admin-tab" data-tab="deposit">${icon('receipt', 'icon-xs')}<span>${escapeHtml(t('manageTxns'))}</span></button>
-          </div>
-        </div>
-        <div class="t-caption muted">${escapeHtml(t('billQuickToggles'))}</div>
-        <div class="quick-bill-grid">
+      <form class="iso-card stack" data-form="quick-bills">
+        <div class="t-title-md">${escapeHtml(t('billQuickToggles'))}</div>
+        <div class="quick-bill-list">
           ${BILL_KEYS.map(key => {
             const paid = Boolean(state.billStatus[key]);
             return `
-              <button type="button" class="quick-bill-btn iso-act ${paid ? 'is-paid' : ''}" aria-pressed="${paid}" data-action="quick-toggle-bill" data-key="${key}">
-                <span class="truncate">${escapeHtml(t(key))}</span>
-                <span class="status-dot ${paid ? 'status-dot--paid' : 'status-dot--due'}"></span>
-              </button>`;
+              <div class="quick-bill-row">
+                <span class="t-body" style="font-weight:var(--weight-medium);">${escapeHtml(t(key))}</span>
+                <label class="iso-switch-wrap">
+                  <input type="checkbox" class="sr-only iso-switch-input" name="qstatus_${key}" ${paid ? 'checked' : ''}>
+                  <span class="iso-switch" aria-hidden="true"></span>
+                  <span class="iso-switch-label">${escapeHtml(paid ? t('billPaid') : t('billPending'))}</span>
+                </label>
+              </div>`;
           }).join('')}
         </div>
-      </div>
+        <button type="submit" class="iso-btn iso-btn--primary iso-act" style="align-self:flex-start;">${escapeHtml(t('saveConfirmBills'))}</button>
+      </form>
 
-      <div class="member-jump-bar">
-        ${tabs.map(([id, label]) => `
-          <button type="button" class="jump-pill iso-act" aria-pressed="${activeAdminTab === id}" data-action="admin-tab" data-tab="${id}">${escapeHtml(label)}</button>
-        `).join('')}
-      </div>
+      <button type="button" class="iso-select-trigger iso-act" data-action="open-admin-tab-picker">
+        <span class="truncate">${escapeHtml(activeTabLabel)}</span>
+        ${icon('chevDown', 'icon-sm')}
+      </button>
 
       ${panel}
     </section>`;
@@ -687,22 +732,22 @@ function renderAdminMembersTab() {
     const isActHere = isMemberActiveInMonth(m, state.activeMonth);
     return `
       <div class="mgr-member-card">
-        <div class="row-inline" style="min-width:0;">
+        <div class="row-inline" style="min-width:0;flex:1;">
           <div class="iso-avatar iso-avatar--lg" aria-hidden="true">${escapeHtml(m.name.charAt(0).toUpperCase())}</div>
           <div style="min-width:0;">
-            <div class="t-body" style="font-weight:var(--weight-semibold);">${escapeHtml(m.name)}</div>
+            <div class="row-inline" style="gap:6px;flex-wrap:wrap;">
+              <span class="t-body" style="font-weight:var(--weight-semibold);">${escapeHtml(m.name)}</span>
+              ${dotPill(isActHere ? 'paid' : 'due', isActHere ? t('active') : t('removed'))}
+            </div>
             <div class="mgr-meta-row">
               <span>${escapeHtml(formatMonthLabel(m.joinMonth || `${year}-01`, state.lang))}${m.leaveMonth ? ` → ${escapeHtml(formatMonthLabel(m.leaveMonth, state.lang))}` : ''}</span>
               <span class="num">· ${escapeHtml(fmtMoney(m.defaultRent || 0))}</span>
             </div>
           </div>
         </div>
-        <div class="row-right" style="gap:6px;">
-          ${dotPill(isActHere ? 'paid' : 'due', isActHere ? t('active') : t('removed'))}
-          ${m.isActive !== false
-            ? `<button type="button" class="iso-btn iso-btn--danger iso-act" style="min-height:2rem;padding:0 var(--space-3);font:var(--micro);" data-action="open-remove-member" data-id="${escapeHtml(m.id)}">${escapeHtml(t('remove'))}</button>`
-            : `<button type="button" class="iso-btn iso-btn--secondary iso-act" style="min-height:2rem;padding:0 var(--space-3);font:var(--micro);" data-action="reactivate-member" data-id="${escapeHtml(m.id)}">${escapeHtml(t('reactivate'))}</button>`}
-        </div>
+        ${m.isActive !== false
+          ? `<button type="button" class="iso-btn iso-btn--danger iso-act" style="min-height:2.25rem;padding:0 var(--space-3);font:var(--micro);flex:none;" data-action="open-remove-member" data-id="${escapeHtml(m.id)}">${escapeHtml(t('remove'))}</button>`
+          : `<button type="button" class="iso-btn iso-btn--secondary iso-act" style="min-height:2.25rem;padding:0 var(--space-3);font:var(--micro);flex:none;" data-action="reactivate-member" data-id="${escapeHtml(m.id)}">${escapeHtml(t('reactivate'))}</button>`}
       </div>`;
   };
 

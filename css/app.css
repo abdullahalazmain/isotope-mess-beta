@@ -487,6 +487,50 @@ button.kpi-card { cursor: pointer; }
   background: var(--brand-primary); color: var(--text-inverse);
 }
 
+/* ---------- Quick Bill Toggle Rows (Switch UI) ---------- */
+.quick-bill-list {
+  display: grid;
+  gap: var(--space-1) var(--space-4);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+}
+.quick-bill-row {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: var(--space-2); padding-block: var(--space-1);
+  border-bottom: var(--line-divider);
+}
+.quick-bill-row:last-child { border-bottom: 0; }
+
+/* ---------- Step-by-Step Calculation Visualizer ---------- */
+.calc-step-list { display: flex; flex-direction: column; gap: var(--space-2); }
+.calc-step {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-control);
+  background: var(--bg-surface-subtle);
+}
+.calc-step--op-add { border-left: 3px solid var(--status-warning-fg); }
+.calc-step--op-sub { border-left: 3px solid var(--status-success-fg); }
+.calc-step--total {
+  background: var(--brand-primary); color: var(--text-inverse);
+  padding: var(--space-3) var(--space-4); font-weight: var(--weight-bold);
+}
+.calc-step-label { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.calc-step-sub { font: var(--caption); opacity: 0.8; }
+
+.info-inline-btn {
+  display: inline-flex; align-items: center; gap: 4px;
+  border: 0; background: transparent; color: inherit;
+  padding: 0; font: inherit; cursor: pointer;
+  text-decoration: underline dotted; text-underline-offset: 3px;
+}
+
+.hero-stat-btn {
+  border: 0; background: transparent; padding: 0; text-align: left;
+  cursor: pointer; display: inline-flex; flex-direction: column; gap: 2px;
+  color: inherit;
+}
+.hero-stat-btn:disabled { cursor: default; opacity: 0.65; }
+
 /* ---------- Polished Member Manager Cards ---------- */
 .mgr-member-card {
   padding: var(--space-3) var(--space-4);
