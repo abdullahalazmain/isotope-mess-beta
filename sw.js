@@ -1,117 +1,70 @@
-// Isotope Mess Manager - Service Worker
-// Strategy: Cache-first for static assets, Network-first for dynamic data
-
-const CACHE_NAME = 'isotope-mess-v2.3';
+// Isotope Mess v4 — Service Worker
+const CACHE_NAME = 'isotope-mess-v4.6';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
-  '/style.css',
-  '/app.js',
-  '/logs.html',
   '/manifest.json',
-  '/icons/icon-192.png',
-  '/icons/icon-512.png',
-  '/icons/apple-touch-icon.png'
+  '/css/fonts.css',
+  '/css/tokens.css',
+  '/css/app.css',
+  '/fonts/jakarta-latin-400.woff2',
+  '/fonts/jakarta-latin-500.woff2',
+  '/fonts/jakarta-latin-600.woff2',
+  '/fonts/jakarta-latin-700.woff2',
+  '/fonts/hindsiliguri-bengali-400.woff2',
+  '/fonts/hindsiliguri-bengali-500.woff2',
+  '/fonts/hindsiliguri-bengali-600.woff2',
+  '/fonts/hindsiliguri-bengali-700.woff2',
+  '/js/config.js',
+  '/js/security.js',
+  '/js/store.js',
+  '/js/db.js',
+  '/js/ui.js',
+  '/js/app.js',
+  '/assets/favicon-16.svg',
+  '/assets/isotope-mark.svg',
+  '/assets/isotope-mark-reverse.svg',
+  '/assets/icon-192.png',
+  '/assets/icon-512.png',
+  '/assets/icon-maskable-512.png',
+  '/assets/icon-monochrome-512.png',
+  '/assets/apple-touch-icon.png'
 ];
 
-// =====================
-// Install Event: Cache all static assets
-// =====================
 self.addEventListener('install', (event) => {
-  console.log('[SW] Installing Service Worker v2.3...');
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => {
-      console.log('[SW] Caching static assets...');
-      return cache.addAll(STATIC_ASSETS).catch((err) => {
-        console.warn('[SW] Some assets failed to cache:', err);
-      });
-    })
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(STATIC_ASSETS).catch(() => {}))
   );
   self.skipWaiting();
 });
 
-// =====================
-// Activate Event: Clean old caches
-// =====================
 self.addEventListener('activate', (event) => {
-  console.log('[SW] Activating Service Worker v2.3...');
   event.waitUntil(
-    caches.keys().then((cacheNames) => {
-      return Promise.all(
-        cacheNames
-          .filter((name) => name !== CACHE_NAME)
-          .map((name) => {
-            console.log('[SW] Removing old cache:', name);
-            return caches.delete(name);
-          })
-      );
-    })
+    caches.keys().then((names) =>
+      Promise.all(names.filter((n) => n !== CACHE_NAME).map((n) => caches.delete(n)))
+    )
   );
   self.clients.claim();
 });
 
-// =====================
-// Fetch Event: Network-first for fresh updates, Cache fallback for offline
-// =====================
 self.addEventListener('fetch', (event) => {
   const { request } = event;
-
   if (!request || request.method !== 'GET') return;
-
   try {
     const url = new URL(request.url);
+    if (!['http:', 'https:'].includes(url.protocol)) return;
+    if (url.hostname.includes('firebase') || url.hostname.includes('gstatic.com') || url.hostname.includes('googleapis.com')) return;
 
-    const isUnsupportedScheme = ['chrome-extension:', 'chrome:', 'moz-extension:', 'about:', 'data:'].includes(url.protocol);
-    const isHttpLike = url.protocol === 'http:' || url.protocol === 'https:';
-
-    if (isUnsupportedScheme || !isHttpLike) return;
-
-    // For Firebase / external CDN requests: network only (don't cache)
-    if (
-      url.hostname.includes('firebase') ||
-      url.hostname.includes('gstatic.com') ||
-      url.hostname.includes('googleapis.com') ||
-      url.hostname.includes('google.com')
-    ) {
-      return;
-    }
-
-    // Network-First for core web files (HTML, JS, CSS, JSON)
     event.respondWith(
       fetch(request)
-        .then((networkResponse) => {
-          if (networkResponse && networkResponse.status === 200) {
-            const responseToCache = networkResponse.clone();
-            caches.open(CACHE_NAME).then((cache) => {
-              try {
-                cache.put(request, responseToCache);
-              } catch (cacheError) {
-                console.warn('[SW] Cache put skipped for unsupported request:', request.url, cacheError);
-              }
-            });
+        .then((res) => {
+          if (res && res.status === 200) {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy).catch(() => {}));
           }
-          return networkResponse;
+          return res;
         })
-        .catch(() => {
-          // Offline fallback from cache
-          return caches.match(request).then((cachedResponse) => {
-            if (cachedResponse) return cachedResponse;
-            if (request.headers.get('accept') && request.headers.get('accept').includes('text/html')) {
-              return caches.match('/index.html');
-            }
-          });
-        })
+        .catch(() => caches.match(request).then((c) => c || (request.headers.get('accept')?.includes('text/html') ? caches.match('/index.html') : undefined)))
     );
-  } catch (error) {
-    console.warn('[SW] Skipping invalid request in fetch handler:', error);
-  }
-});
-
-// =====================
-// Background Sync: Notify clients when SW gets new data
-// =====================
-self.addEventListener('message', (event) => {
-  if (event.data === 'skipWaiting') {
-    self.skipWaiting();
-  }
+  } catch (_) {}
 });

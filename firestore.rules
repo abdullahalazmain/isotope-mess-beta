@@ -1,0 +1,92 @@
+rules_version = '2';
+// ============================================================
+//  ISOTOPE MESS v4 — Hardened Firestore Security Rules
+//  SQL-grade schema validation, strict bounds, & env isolation
+// ============================================================
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isValidEnv(env) {
+      return env == 'prod' || env == 'dev';
+    }
+
+    function isValidMonthKey(key) {
+      return key.matches('^[0-9]{4}-(0[1-9]|1[0-2])$');
+    }
+
+    function isNonNegNumber(v) {
+      return (v is number) && v >= 0 && v <= 10000000;
+    }
+
+    function isValidFixedCosts(fc) {
+      return fc is map
+        && isNonNegNumber(fc.electricity)
+        && isNonNegNumber(fc.gas)
+        && isNonNegNumber(fc.waterBill)
+        && isNonNegNumber(fc.wifi)
+        && isNonNegNumber(fc.khala)
+        && isNonNegNumber(fc.waste);
+    }
+
+    function isValidBillStatus(bs) {
+      return bs is map
+        && bs.electricity is bool
+        && bs.gas is bool
+        && bs.waterBill is bool
+        && bs.wifi is bool
+        && bs.khala is bool
+        && bs.waste is bool;
+    }
+
+    // Global app configuration (stores salted SHA-256 adminPasswordHash & server developerMode)
+    match /app/{docId} {
+      allow read: if docId == 'config';
+      allow write: if docId == 'config'
+        && (!('adminPasswordHash' in request.resource.data)
+            || (request.resource.data.adminPasswordHash is string && request.resource.data.adminPasswordHash.size() == 64))
+        && (!('developerMode' in request.resource.data)
+            || request.resource.data.developerMode is bool);
+    }
+
+    // Mess root metadata
+    match /data/{env}/messes/{messId} {
+      allow read: if isValidEnv(env);
+      allow write: if isValidEnv(env)
+        && request.resource.data.messId == messId
+        && request.resource.data.environment == env;
+
+      // Config documents (primary settings + member registry)
+      match /config/{docId} {
+        allow read: if isValidEnv(env);
+        allow write: if isValidEnv(env)
+          && (docId == 'primary' || docId == 'members')
+          && request.resource.data.environment == env;
+      }
+
+      // Compact single-document month records
+      match /months/{monthKey} {
+        allow read: if isValidEnv(env) && isValidMonthKey(monthKey);
+        allow write: if isValidEnv(env)
+          && isValidMonthKey(monthKey)
+          && request.resource.data.monthKey == monthKey
+          && request.resource.data.environment == env
+          && isValidFixedCosts(request.resource.data.fixedCosts)
+          && isValidBillStatus(request.resource.data.billStatus)
+          && request.resource.data.members is list
+          && request.resource.data.notices is list
+          && request.resource.data.transactions is list
+          && request.resource.data.auditHash is string
+          && request.resource.data.auditHash.size() == 64;
+      }
+
+      // Legacy v3 collections (read-only for smooth migration)
+      match /settings/{docId} { allow read: if isValidEnv(env); allow write: if false; }
+      match /members/{docId}  { allow read: if isValidEnv(env); allow write: if false; }
+    }
+
+    // Deny everything else by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
