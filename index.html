@@ -1,948 +1,148 @@
 <!DOCTYPE html>
-<html lang="bn">
+<html lang="bn" data-theme="light">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ISOTOPE Beta</title>
-    <link rel="icon" type="image/svg+xml" href="/icons/icon.svg">
-    <link rel="icon" type="image/png" href="/icons/icon-192.png" sizes="192x192">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="description" content="Isotope Mess — clean multi-month mess account manager">
+  <meta name="theme-color" content="#141F2C">
+  <title>Isotope Mess</title>
 
-    <!-- PWA Manifest -->
-    <link rel="manifest" href="/manifest.json">
+  <link rel="icon" href="/assets/favicon-16.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+  <link rel="manifest" href="/manifest.json">
 
-    <!-- PWA Theme & iOS Support -->
-    <meta name="theme-color" content="#2563eb">
-    <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="apple-mobile-web-app-title" content="Isotope Mess">
-    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
-
-    <!-- SEO Meta -->
-    <meta name="description" content="আইসোটোপ মেস ম্যানেজমেন্ট ড্যাশবোর্ড - অনলাইন ও অফলাইনে মেস হিসাব ব্যবস্থাপনা">
-
-    <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="/css/fonts.css">
+  <link rel="stylesheet" href="/css/tokens.css">
+  <link rel="stylesheet" href="/css/app.css">
 </head>
 <body>
+  <!-- Dedicated Full-Screen Welcome / Member Selection Page -->
+  <div id="onboardingScreen" class="onboarding-screen" hidden></div>
 
-<div class="clay-background-blob blob-1"></div>
-<div class="clay-background-blob blob-2"></div>
+  <div class="shell" id="appShell">
+    <!-- Desktop Sidebar (>= 768px) — Exactly 4 items -->
+    <aside class="sidebar no-print" aria-label="Primary">
+      <a class="sidebar-brand" href="#home" data-action="nav" data-nav="home">
+        <img src="/assets/isotope-mark.svg" alt="" class="brand-mark brand-mark--light" aria-hidden="true">
+        <img src="/assets/isotope-mark-reverse.svg" alt="" class="brand-mark brand-mark--dark" aria-hidden="true">
+        <span class="wordmark" lang="en">Is<span class="o-light">o</span>t<span class="o-heavy">o</span>pe</span>
+      </a>
 
-<!-- Toast Notification Container -->
-<div id="toastContainer" class="toast-container"></div>
+      <nav class="sidebar-nav">
+        <button type="button" class="nav-item iso-act" data-action="nav" data-nav="home" aria-current="page">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+          <span class="nav-label" data-nav-label="home">হোম</span>
+        </button>
 
-<!-- Custom Confirmation Modal -->
-<div id="confirmModal" class="modal">
-    <div class="modal-content clay-card text-center">
-        <div class="confirm-icon-box">
-            <svg class="svg-icon svg-icon-large danger-color" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/></svg>
+        <button type="button" class="nav-item iso-act" data-action="nav" data-nav="mess">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          <span class="nav-label" data-nav-label="mess">মেস</span>
+        </button>
+
+        <button type="button" class="nav-item iso-act" data-action="nav" data-nav="txns">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M14 8H8"/><path d="M16 12H8"/><path d="M13 16H8"/></svg>
+          <span class="nav-label" data-nav-label="txns">ট্রানজেকশন</span>
+        </button>
+
+        <button type="button" class="nav-item iso-act" data-action="nav" data-nav="more">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>
+          <span class="nav-label" data-nav-label="more">আরও</span>
+        </button>
+      </nav>
+    </aside>
+
+    <!-- Main Area -->
+    <div class="main-area">
+      <header class="topbar no-print" id="topbar">
+        <div class="topbar-left">
+          <div class="topbar-brand-mobile">
+            <img src="/assets/isotope-mark.svg" alt="Isotope" class="brand-mark brand-mark--light">
+            <img src="/assets/isotope-mark-reverse.svg" alt="Isotope" class="brand-mark brand-mark--dark">
+          </div>
+          <div class="month-switcher">
+            <button type="button" class="month-btn iso-act" data-action="open-month-picker" aria-label="Switch month">
+              <span id="activeMonthLabel">...</span>
+              <svg class="icon icon-xs" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+            </button>
+          </div>
         </div>
-        <h3 id="confirmTitle" style="margin-top: 10px;">আপনি কি নিশ্চিত?</h3>
-        <p id="confirmMessage" style="font-size: 13px; color: #64748b; margin: 10px 0 20px 0;"></p>
-        <div class="modal-actions">
-            <button class="btn clay-btn" onclick="closeConfirmModal(false)">বাতিল</button>
-            <button id="confirmAgreeBtn" class="btn clay-btn clay-btn-danger">হ্যাঁ, ডিলিট করুন</button>
+
+        <div class="topbar-right">
+          <button type="button" class="iso-icon-btn iso-act notice-bell-btn" id="noticeBellBtn" data-action="open-notices" aria-label="Notices">
+            <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+            <span class="notice-bell-dot" id="noticeBellDot" hidden></span>
+          </button>
         </div>
+      </header>
+
+      <main class="page" id="appContent" aria-live="polite"></main>
     </div>
-</div>
 
-<!-- Admin Password Modal -->
-<div id="adminModal" class="modal">
-    <div class="modal-content clay-card" style="max-width: 380px;">
-        <div class="confirm-icon-box">
-            <svg class="svg-icon svg-icon-large primary-color" viewBox="0 0 24 24"><path d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z"/></svg>
-        </div>
-        <h3 id="adminModalTitle">এডমিন সিকিউরিটি এক্সেস</h3>
-        
-        <!-- Standard Unlock View -->
-        <div id="adminUnlockView">
-            <p style="font-size: 13px; color: #64748b; margin-top: 6px;">ডাটা এডিট করতে সিক্রেট পাসওয়ার্ডটি দিন:</p>
-            
-            <div class="password-wrapper clay-inset" style="margin-top: 12px;">
-                <input type="password" id="adminPassword" placeholder="পাসওয়ার্ড লিখুন..." class="modal-input-raw">
-                <span class="eye-btn" onclick="togglePasswordVisibility('adminPassword', 'eyeIconSvg')">
-                    <svg id="eyeIconSvg" class="svg-icon" viewBox="0 0 24 24"><path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/></svg>
-                </span>
-            </div>
+    <!-- Mobile Bottom Navigation (< 768px) — Exactly 4 items -->
+    <nav class="bottom-nav no-print" aria-label="Primary">
+      <button type="button" class="nav-item iso-act" data-action="nav" data-nav="home" aria-current="page">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+        <span data-nav-label="home">হোম</span>
+      </button>
 
-            <div class="modal-actions" style="margin-top: 16px; display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between;">
-                <button class="btn clay-btn" onclick="closeAdminModal()">বাতিল</button>
-                <button class="btn clay-btn" onclick="showChangePassView(true)" style="font-size: 12px; padding: 8px 10px;">
-                    <svg class="svg-icon" viewBox="0 0 24 24"><path d="M12.65 10C11.83 7.67 9.61 6 7 6c-3.31 0-6 2.69-6 6s2.69 6 6 6c2.61 0 4.83-1.67 5.65-4H17v2h2v-2h2v-2H12.65zM7 14c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2z"/></svg>
-                    পাসওয়ার্ড চেঞ্জ
-                </button>
-                <button class="btn clay-btn clay-btn-primary" onclick="verifyAdmin()">আনলক করুন</button>
-            </div>
-        </div>
+      <button type="button" class="nav-item iso-act" data-action="nav" data-nav="mess">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        <span data-nav-label="mess">মেস</span>
+      </button>
 
-        <!-- Change Password View -->
-        <div id="adminChangePassView" style="display: none; text-align: left; margin-top: 10px;">
-            <p style="font-size: 13px; color: #64748b; text-align: center; margin-bottom: 12px;">পাসওয়ার্ড পরিবর্তনের জন্য বর্তমান ও নতুন পাসওয়ার্ড লিখুন:</p>
-            
-            <label style="font-size: 12px; font-weight: 600; color: #475569; display: block; margin-bottom: 4px;">বর্তমান পাসওয়ার্ড:</label>
-            <div class="password-wrapper clay-inset" style="margin-bottom: 10px;">
-                <input type="password" id="currAdminPass" placeholder="বর্তমান পাসওয়ার্ড..." class="modal-input-raw">
-                <span class="eye-btn" onclick="togglePasswordVisibility('currAdminPass', 'currEyeIconSvg')">
-                    <svg id="currEyeIconSvg" class="svg-icon" viewBox="0 0 24 24"><path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/></svg>
-                </span>
-            </div>
+      <button type="button" class="nav-item iso-act" data-action="nav" data-nav="txns">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M14 8H8"/><path d="M16 12H8"/><path d="M13 16H8"/></svg>
+        <span data-nav-label="txns">ট্রানজেকশন</span>
+      </button>
 
-            <label style="font-size: 12px; font-weight: 600; color: #475569; display: block; margin-bottom: 4px;">নতুন পাসওয়ার্ড:</label>
-            <div class="password-wrapper clay-inset" style="margin-bottom: 16px;">
-                <input type="password" id="newAdminPass" placeholder="নতুন পাসওয়ার্ড..." class="modal-input-raw">
-                <span class="eye-btn" onclick="togglePasswordVisibility('newAdminPass', 'newEyeIconSvg')">
-                    <svg id="newEyeIconSvg" class="svg-icon" viewBox="0 0 24 24"><path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/></svg>
-                </span>
-            </div>
-
-            <div class="modal-actions" style="display: flex; justify-content: space-between; gap: 8px;">
-                <button class="btn clay-btn" onclick="showChangePassView(false)">বাতিল</button>
-                <button class="btn clay-btn clay-btn-primary" onclick="submitPasswordChange()">সাবমিট করুন</button>
-            </div>
-        </div>
-    </div>
-</div>
-
-<!-- Deposit Entry Modal -->
-<div id="depositModal" class="modal">
-    <div class="modal-content clay-card" style="max-width: 440px; text-align: left;">
-        <div class="admin-modal-header">
-            <div class="admin-modal-title">
-                <svg class="svg-icon primary-color" viewBox="0 0 24 24"><path d="M11.8 10.9c-2.27-.59-3-1.2-3-2.15 0-1.09 1.01-1.85 2.7-1.85 1.78 0 2.44.85 2.5 2.1h2.21c-.07-1.72-1.12-3.3-3.21-3.81V3h-3v2.16c-1.94.42-3.5 1.68-3.5 3.61 0 2.31 1.91 3.46 4.7 4.13 2.5.6 3 1.48 3 2.41 0 .69-.49 1.79-2.7 1.79-2.06 0-2.87-.92-2.98-2.1h-2.2c.12 2.19 1.76 3.42 3.68 3.83V21h3v-2.15c1.95-.37 3.5-1.5 3.5-3.55 0-2.84-2.43-3.81-4.7-4.4z"/></svg>
-                <h3>মেম্বার ডিপোজিট এন্ট্রি</h3>
-            </div>
-            <button class="modal-close-btn" onclick="closeDepositModal()" title="বন্ধ করুন">
-                <svg class="svg-icon" viewBox="0 0 24 24"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
-            </button>
-        </div>
-        <div style="padding: 4px 0 12px 0;">
-            <div class="input-group">
-                <label>সদস্য নির্বাচন করুন:</label>
-                <select id="txnMemberSelect" class="drawer-input"></select>
-            </div>
-            <div class="input-group" style="margin-top: 12px;">
-                <label>লেনদেনের ধরণ:</label>
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 4px;">
-                    <button type="button" id="txnTypeDepositBtn" class="txn-type-btn active-deposit" onclick="setTxnType('deposit')">
-                        ➕ টাকা জমা (+)
-                    </button>
-                    <button type="button" id="txnTypeWithdrawBtn" class="txn-type-btn" onclick="setTxnType('withdraw')">
-                        ➖ ফেরত / উত্তোলন (-)
-                    </button>
-                </div>
-            </div>
-            <div class="input-group" style="margin-top: 12px;">
-                <label id="txnAmountLabel">পরিমাণ (BDT):</label>
-                <input type="number" id="txnAmountInput" class="drawer-input" placeholder="যেমন: 1000" step="any" oninput="onTxnAmountInput()">
-                <small id="txnAmountHint" style="color: #64748b; font-size: 11.5px; margin-top: 4px; display: block;">সদস্য মেস থেকে টাকা নিলে মাইনাস মান দিন (যেমন: -500)</small>
-            </div>
-            <div class="input-group" style="margin-top: 12px;">
-                <label>তারিখ ও সময়:</label>
-                <input type="datetime-local" id="txnDateTimeInput" class="drawer-input">
-            </div>
-            <div class="input-group" style="margin-top: 12px;">
-                <label>নোট / বিবরণ:</label>
-                <input type="text" id="txnNoteInput" class="drawer-input" placeholder="যেমন: ক্যাশ জমা / বিকাশ">
-            </div>
-        </div>
-        <div class="modal-actions" style="justify-content: flex-end; gap: 10px;">
-            <button class="btn clay-btn" onclick="closeDepositModal()">বাতিল</button>
-            <button class="btn clay-btn clay-btn-primary" onclick="submitDepositTransaction()">
-                <svg class="svg-icon" viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
-                জমা সেভ করুন
-            </button>
-        </div>
-    </div>
-</div>
-
-<!-- Notice Board Modal -->
-<div id="noticeModal" class="modal">
-    <div class="modal-content clay-card" style="max-width: 520px; text-align: left;">
-        <div class="admin-modal-header">
-            <div class="admin-modal-title">
-                <svg class="svg-icon primary-color" viewBox="0 0 24 24"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 9h-2V5h2v6zm0 4h-2v-2h2v2z"/></svg>
-                <h3>নোটিশ বোর্ড কন্ট্রোল</h3>
-            </div>
-            <button class="modal-close-btn" onclick="closeNoticeModal()" title="বন্ধ করুন">
-                <svg class="svg-icon" viewBox="0 0 24 24"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
-            </button>
-        </div>
-        <div style="padding: 4px 0 12px 0;">
-            <div class="input-group">
-                <label>নতুন নোটিশ লিখুন:</label>
-                <div class="notice-composer">
-                    <button type="button" class="notice-emoji-trigger" onclick="toggleNoticeEmojiPicker(event)" title="ইমোজি নির্বাচন করুন" aria-label="ইমোজি নির্বাচন করুন">
-                        <span id="selectedNoticeEmoji">📌</span><span class="notice-emoji-chevron">▾</span>
-                    </button>
-                    <input type="hidden" id="newNoticeEmoji" value="📌">
-                    <textarea id="newNoticeText" class="drawer-input" rows="3" placeholder="নোটিশের তথ্য লিখুন..." style="resize: vertical;"></textarea>
-                    <div id="noticeEmojiPicker" class="notice-emoji-picker" role="listbox" aria-label="ইমোজি নির্বাচন করুন"></div>
-                </div>
-            </div>
-            <div class="input-group" style="margin-top: 12px;">
-                <label>নোটিশ টাইপ:</label>
-                <select id="newNoticeType" class="drawer-input">
-                    <option value="notice-urgent">🚨 জরুরি (লাল)</option>
-                    <option value="notice-advance">🌱 অগ্রিম/পেমেন্ট (সবুজ)</option>
-                    <option value="notice-info">💡 সাধারণ/তথ্য (হলুদ)</option>
-                    <option value="notice-meeting">👥 মিটিং/সভা (বেগুনি)</option>
-                    <option value="notice-bazar">🛒 বাজার/মিল (সায়ান)</option>
-                    <option value="notice-complaint">⚠️ অভিযোগ (কমলা)</option>
-                    <option value="notice-other">📌 অন্যান্য (ধূসর)</option>
-                </select>
-            </div>
-            <div class="input-group" style="margin-top: 12px;">
-                <label>নোটিশ দেখানোর ধরন:</label>
-                <select id="newNoticeDisplayMode" class="drawer-input">
-                    <option value="board">নোটিশ বোর্ডে দেখান</option>
-                    <option value="ticker">নেভবারের নিচে মারকি / নিউজ টিকার</option>
-                    <option value="popup">ওয়েবসাইটে ঢোকার সময় পপআপ</option>
-                </select>
-            </div>
-            <div class="notice-color-control">
-                <label for="newNoticeColor">নোটিশের রং:</label>
-                <input type="color" id="newNoticeColor" value="#ef4444" class="notice-color-input" title="নোটিশের রং নির্বাচন করুন">
-                <span id="noticeColorValue">#EF4444</span>
-            </div>
-            <div class="notice-format-hint">গুরুত্বপূর্ণ শব্দ bold করতে লিখুন: <strong>**গুরুত্বপূর্ণ**</strong></div>
-        </div>
-        <div class="modal-actions" style="justify-content: flex-end; gap: 10px;">
-            <button class="btn clay-btn" onclick="closeNoticeModal()">বাতিল</button>
-            <button class="btn clay-btn clay-btn-primary" onclick="addNewNotice()">
-                <svg class="svg-icon" viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
-                নোটিশ যুক্ত করুন
-            </button>
-        </div>
-        <div id="noticeModalList" style="margin-top: 14px; max-height: 200px; overflow-y: auto;"></div>
-    </div>
-</div>
-
-<div id="noticePopup" class="modal notice-popup-modal" role="dialog" aria-modal="true" aria-labelledby="noticePopupTitle" hidden>
-    <div class="notice-popup-content clay-card">
-        <div class="notice-popup-heading">
-            <span class="notice-popup-kicker">📢 গুরুত্বপূর্ণ নোটিশ</span>
-            <button class="modal-close-btn" onclick="closeNoticePopup()" title="বন্ধ করুন" aria-label="বন্ধ করুন">×</button>
-        </div>
-        <h3 id="noticePopupTitle">আজকের নোটিশ</h3>
-        <div id="noticePopupBody" class="notice-popup-body"></div>
-        <button class="btn clay-btn clay-btn-primary" onclick="closeNoticePopup()">বুঝেছি</button>
-    </div>
-</div>
-
-<!-- Member Management Modal -->
-<div id="memberManagerModal" class="modal">
-    <div class="modal-content clay-card" style="max-width: 580px; text-align: left;">
-        <div class="admin-modal-header">
-            <div class="admin-modal-title">
-                <svg class="svg-icon primary-color monochrome-heading-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg>
-                <h3>মেম্বার ম্যানেজমেন্ট কন্ট্রোল</h3>
-            </div>
-            <button class="modal-close-btn" onclick="closeMemberManagerModal()" title="বন্ধ করুন">
-                <svg class="svg-icon" viewBox="0 0 24 24"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
-            </button>
-        </div>
-
-        <!-- Tabs Header -->
-        <div class="mgr-tab-bar">
-            <button id="tabBtnMemberList" class="mgr-tab-btn active-tab" onclick="showMemberTab('list')">
-                সদস্যদের তালিকা
-            </button>
-            <button id="tabBtnMemberAdd" class="mgr-tab-btn" onclick="showMemberTab('add')">
-                <svg class="svg-icon monochrome-control-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
-                নতুন মেম্বার যুক্ত করুন
-            </button>
-        </div>
-
-        <!-- Tab 1: Member List -->
-        <div id="memberTabList" style="margin-top: 14px;">
-            <div id="memberManagerListContainer" style="max-height: 380px; overflow-y: auto; padding-right: 4px;"></div>
-        </div>
-
-        <!-- Tab 2: Add Member Form -->
-        <div id="memberTabAdd" style="display: none; margin-top: 14px;">
-            <div class="input-group" style="margin-bottom: 12px;">
-                <label><svg class="svg-icon monochrome-control-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg> সদস্যের পুরো নাম:</label>
-                <input type="text" id="newMemberName" class="drawer-input" placeholder="যেমন: তানভীর হাসান">
-            </div>
-            <div class="input-group" style="margin-bottom: 12px;">
-                <label><svg class="svg-icon monochrome-control-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 4h-1V2h-2v2H8V2H6v2H5c-1.11 0-2 .9-2 2v13c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.89-2-2-2zm0 15H5V9h14v10z"/></svg> যোগদানের মাস (Join Month):</label>
-                <select id="newMemberJoinMonth" class="drawer-input">
-                    <option value="2026-01">জানুয়ারি ২০২৬</option>
-                    <option value="2026-02">ফেব্রুয়ারি ২০২৬</option>
-                    <option value="2026-03">মার্চ ২০২৬</option>
-                    <option value="2026-04">এপ্রিল ২০২৬</option>
-                    <option value="2026-05">মে ২০২৬</option>
-                    <option value="2026-06">জুন ২০২৬</option>
-                    <option value="2026-07">জুলাই ২০২৬</option>
-                    <option value="2026-08">আগস্ট ২০২৬</option>
-                    <option value="2026-09">সেপ্টেম্বর ২০২৬</option>
-                    <option value="2026-10">অক্টোবর ২০২৬</option>
-                    <option value="2026-11">নভেম্বর ২০২৬</option>
-                    <option value="2026-12">ডিসেম্বর ২০২৬</option>
-                </select>
-                <small style="color:#64748b; font-size:11px; margin-top:2px; display:block;">যে মাস সিলেক্ট করবেন সে মাস থেকে তার আইডি ও হিসাব শুরু হবে।</small>
-            </div>
-            <div class="input-group" style="margin-bottom: 12px;">
-                <label><svg class="svg-icon monochrome-control-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 3 10v10h6v-6h6v6h6V10l-9-7z"/></svg> ডিফল্ট সিট ভাড়া (BDT):</label>
-                <input type="number" id="newMemberRent" class="drawer-input" placeholder="যেমন: 2000">
-            </div>
-            <div class="input-group" style="margin-bottom: 16px;">
-                <label><svg class="svg-icon monochrome-control-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.62 10.79a15.46 15.46 0 0 0 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1C10.61 21 3 13.39 3 4c0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z"/></svg> মোবাইল নম্বর (ঐচ্ছিক):</label>
-                <input type="text" id="newMemberPhone" class="drawer-input" placeholder="যেমন: 017xxxxxxxx">
-            </div>
-
-            <button class="btn clay-btn clay-btn-primary full-width-btn" onclick="submitAddNewMember()">
-                <svg class="svg-icon" viewBox="0 0 24 24"><path d="M15 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm-9-2V7H4v3H1v2h3v3h2v-3h3v-2H6zm9 4c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
-                মেম্বার সেভ করুন
-            </button>
-        </div>
-    </div>
-</div>
-
-<!-- Remove Member Modal -->
-<div id="removeMemberModal" class="modal">
-    <div class="modal-content clay-card" style="max-width: 440px; text-align: left;">
-        <div class="admin-modal-header">
-            <div class="admin-modal-title">
-                <svg class="svg-icon monochrome-heading-icon" style="fill:#dc2626;" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/></svg>
-                <h3 style="color:#dc2626;">মেম্বার রিলিজ / রিমুভ</h3>
-            </div>
-            <button class="modal-close-btn" onclick="closeRemoveMemberModal()" title="বন্ধ করুন">
-                <svg class="svg-icon" viewBox="0 0 24 24"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
-            </button>
-        </div>
-        <div style="padding: 6px 0;">
-            <p style="font-size: 13.5px; color:#1e293b; margin-bottom: 12px;">
-                সদস্য: <strong id="removeMemberNameLabel" style="color:#2563eb;">-</strong>
-            </p>
-            <div class="input-group" style="margin-bottom: 12px;">
-                <label>🚪 মেস ত্যাগের মাস (Leaving Month):</label>
-                <select id="removeMemberLeaveMonth" class="drawer-input">
-                    <option value="2026-01">জানুয়ারি ২০২৬</option>
-                    <option value="2026-02">ফেব্রুয়ারি ২০২৬</option>
-                    <option value="2026-03">মার্চ ২০২৬</option>
-                    <option value="2026-04">এপ্রিল ২০২৬</option>
-                    <option value="2026-05">মে ২০২৬</option>
-                    <option value="2026-06">জুন ২০২৬</option>
-                    <option value="2026-07">জুলাই ২০২৬</option>
-                    <option value="2026-08">আগস্ট ২০২৬</option>
-                    <option value="2026-09">সেপ্টেম্বর ২০২৬</option>
-                    <option value="2026-10">অক্টোবর ২০২৬</option>
-                    <option value="2026-11">নভেম্বর ২০২৬</option>
-                    <option value="2026-12">ডিসেম্বর ২০২৬</option>
-                </select>
-            </div>
-            <div class="prev-adj-info-box" style="background: rgba(220, 38, 38, 0.06); border-color: rgba(220, 38, 38, 0.2); margin-bottom: 16px;">
-                <span class="prev-adj-info-icon" style="color:#dc2626;">ℹ️</span>
-                <div style="color:#7f1d1d; font-size:11.5px; line-height: 1.4;">
-                    <strong>ডাটা সুরক্ষা নিশ্চয়তা:</strong> নির্বাচিত মাস পর্যন্ত এই সদস্যের হিসাব ও হিস্ট্রি সম্পূর্ণ অক্ষত থাকবে। পরবর্তী মাসগুলো থেকে তিনি হিসাব ও টেবিল থেকে স্বয়ংক্রিয়ভাবে বাদ পড়বেন।
-                </div>
-            </div>
-        </div>
-        <div class="modal-actions" style="justify-content: flex-end; gap: 8px;">
-            <button class="btn clay-btn" onclick="closeRemoveMemberModal()">বাতিল</button>
-            <button class="btn clay-btn clay-btn-danger" onclick="submitRemoveMember()">রিলিজ নিশ্চিত করুন</button>
-        </div>
-    </div>
-</div>
-
-<!-- Reset Year Modal -->
-<div id="resetYearModal" class="modal">
-    <div class="modal-content clay-card" style="max-width: 520px; text-align: left;">
-        <div class="admin-modal-header">
-            <div class="admin-modal-title">
-                <svg class="svg-icon" style="fill:#dc2626;" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/></svg>
-                <h3 style="color:#dc2626;">নতুন বছর শুরু / ডাটা রিসেট</h3>
-            </div>
-            <button class="modal-close-btn" onclick="closeResetYearModal()" title="বন্ধ করুন">
-                <svg class="svg-icon" viewBox="0 0 24 24"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
-            </button>
-        </div>
-        <div style="padding: 4px 0;">
-            <div class="prev-adj-info-box" style="background: rgba(220, 38, 38, 0.06); border-color: rgba(220, 38, 38, 0.2); margin-bottom: 14px;">
-                <span class="prev-adj-info-icon" style="color:#dc2626;" aria-hidden="true">!</span>
-                <div style="color:#7f1d1d; font-size:12px; line-height: 1.4;">
-                    <strong>সতর্কতা:</strong> এটি চলতি বছরের সকল মাসের মিল, জমা ও ট্রানজেকশন ক্লিয়ার করে নতুন বছরের জন্য ডাটাবেস প্রস্তুত করবে। মেম্বার প্রোফাইল ও এডমিন পাসওয়ার্ড অপরিবর্তিত থাকবে।
-                </div>
-            </div>
-
-            <div style="background:#f8fafc; padding:12px; border-radius:12px; border:1px solid #cbd5e1; margin-bottom:14px;">
-                <label style="font-size:12.5px; font-weight:700; color:#1e293b; display:block; margin-bottom:8px;">ধাপ ১: বাধ্যতামূলক ব্যাকআপ ডাউনলোড করুন</label>
-                <div style="display:flex; gap:8px;">
-                    <button class="btn clay-btn" style="flex:1; font-size:12px;" onclick="downloadResetBackup('excel')">
-                        <svg class="svg-icon monochrome-control-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zm1 7V3.5L18.5 9H15zM8 13h2v5H8v-5zm3 2h2v3h-2v-3zm3-4h2v7h-2v-7z"/></svg>
-                        Excel ব্যাকআপ
-                    </button>
-                    <button class="btn clay-btn" style="flex:1; font-size:12px;" onclick="downloadResetBackup('json')">
-                        <svg class="svg-icon monochrome-control-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zm1 7V3.5L18.5 9H15zM9 12h2v2H9v-2zm4 0h2v2h-2v-2zM9 16h6v2H9v-2z"/></svg>
-                        JSON ব্যাকআপ
-                    </button>
-                </div>
-                <div style="margin-top:10px; display:flex; align-items:center; gap:8px;">
-                    <input type="checkbox" id="resetBackupCheckbox" style="width:16px; height:16px; cursor:pointer;">
-                    <label for="resetBackupCheckbox" style="font-size:12px; color:#334155; cursor:pointer;">আমি ব্যাকআপ ফাইল ডাউনলোড ও সংরক্ষণ করেছি</label>
-                </div>
-            </div>
-
-            <div class="input-group" style="margin-bottom: 12px;">
-                <label>ধাপ ২: এডমিন পাসওয়ার্ড দিন:</label>
-                <input type="password" id="resetYearAdminPass" class="drawer-input" placeholder="এডমিন পাসওয়ার্ড...">
-            </div>
-
-            <div class="input-group" style="margin-bottom: 16px;">
-                <label>ধাপ ৩: নিশ্চিত করতে 'RESET 2026' লিখুন:</label>
-                <input type="text" id="resetYearConfirmCode" class="drawer-input" placeholder="RESET 2026">
-            </div>
-        </div>
-        <div class="modal-actions" style="justify-content: flex-end; gap: 8px;">
-            <button class="btn clay-btn" onclick="closeResetYearModal()">বাতিল</button>
-            <button class="btn clay-btn clay-btn-danger" onclick="submitResetYear()">রিসেট সম্পন্ন করুন</button>
-        </div>
-    </div>
-</div>
-
-<!-- ======================================= -->
-<!-- MAIN DASHBOARD VIEW                     -->
-<!-- ======================================= -->
-<div id="mainDashboard" class="container">
-    <!-- Navbar -->
-    <nav class="navbar clay-card">
-        <div class="brand-container">
-            <div class="logo-box clay-btn-icon">
-                <svg viewBox="0 0 24 24" class="svg-icon" style="width:24px; height:24px; fill:#ffffff;">
-                    <rect x="2" y="2" width="9" height="13" rx="2.5"></rect>
-                    <rect x="13" y="2" width="9" height="6" rx="2"></rect>
-                    <rect x="13" y="10" width="9" height="12" rx="2.5"></rect>
-                    <rect x="2" y="17" width="9" height="5" rx="2"></rect>
-                </svg>
-            </div>
-            <div>
-                <div class="brand-title">ISOTOPE</div>
-                <div class="brand-subtitle">মেস হিসাব ড্যাশবোর্ড • ইন্টারঅ্যাক্টিভ ট্রানজেকশন সিস্টেম</div>
-            </div>
-        </div>
-
-        <!-- Month Switcher -->
-        <div class="month-switcher" id="monthSwitcher">
-            <button class="month-nav-btn clay-btn" onclick="prevMonth()" title="আগের মাস" id="monthPrevBtn">
-                <svg class="svg-icon" viewBox="0 0 24 24">
-                    <path d="M15.41 16.59L10.83 12l4.58-4.59L14 6l-6 6 6 6z" />
-                </svg>
-            </button>
-            <div class="month-display-wrapper" id="monthDisplayWrapper">
-                <button class="month-display-btn clay-btn" onclick="toggleMonthDropdown('monthDropdown', 'monthDisplayWrapper')" id="monthDisplayBtn">
-                    <svg class="svg-icon" viewBox="0 0 24 24" style="fill:#2563eb;">
-                        <path d="M17 12h-5v5h5v-5zM16 1v2H8V1H6v2H5c-1.11 0-1.99.9-1.99 2L3 19c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2h-1V1h-2zm3 18H5V8h14v11z" />
-                    </svg>
-                    <span id="activeMonthLabel">লোড হচ্ছে...</span>
-                    <svg class="svg-icon month-chevron" viewBox="0 0 24 24">
-                        <path d="M7 10l5 5 5-5z" />
-                    </svg>
-                </button>
-                <div id="monthDropdown" class="month-dropdown" style="display:none;"></div>
-            </div>
-            <button class="month-nav-btn clay-btn" onclick="nextMonth()" title="পরের মাস" id="monthNextBtn">
-                <svg class="svg-icon" viewBox="0 0 24 24">
-                    <path d="M8.59 16.59L13.17 12 8.59 7.41 10 6l6 6-6 6z" />
-                </svg>
-            </button>
-        </div>
-
-        <!-- Desktop Nav Buttons -->
-        <div class="nav-buttons desktop-nav-buttons">
-            <button class="btn clay-btn" onclick="showTxnPage()">
-                <svg class="svg-icon" viewBox="0 0 24 24"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-2 10h-4v4h-2v-4H7v-2h4V7h2v4h4v2z"/></svg>
-                ট্রানজেকশন লগ
-            </button>
-            <button id="adminBtn" class="btn clay-btn clay-btn-primary" onclick="handleAdminToggle()">
-                <svg class="svg-icon" viewBox="0 0 24 24"><path d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z"/></svg>
-                <span id="adminBtnText">এডমিন কন্ট্রোল</span>
-            </button>
-        </div>
-
-        <!-- Hamburger Toggle Button for Mobile Menu -->
-        <div class="hamburger-wrapper">
-            <button id="hamburgerBtn" class="btn clay-btn clay-btn-icon hamburger-btn" onclick="toggleHamburgerMenu()" title="মেনু খুলুন">
-                <svg class="svg-icon hamburger-icon" viewBox="0 0 24 24"><path d="M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z"/></svg>
-            </button>
-            <div id="hamburgerMenuDropdown" class="hamburger-menu-dropdown" style="display: none;">
-                <button class="hamburger-menu-item" onclick="showTxnPage(); toggleHamburgerMenu(false);">
-                    <svg class="svg-icon primary-color" viewBox="0 0 24 24"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-2 10h-4v4h-2v-4H7v-2h4V7h2v4h4v2z"/></svg>
-                    <span>ট্রানজেকশন লগ</span>
-                </button>
-                <button class="hamburger-menu-item hamburger-menu-item--admin" onclick="handleAdminToggle(); toggleHamburgerMenu(false);">
-                    <svg class="svg-icon primary-color" viewBox="0 0 24 24"><path d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z"/></svg>
-                    <span id="mobileAdminBtnText">এডমিন কন্ট্রোল</span>
-                </button>
-            </div>
-        </div>
+      <button type="button" class="nav-item iso-act" data-action="nav" data-nav="more">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>
+        <span data-nav-label="more">আরও</span>
+      </button>
     </nav>
+  </div>
 
-    <div id="noticeTicker" class="notice-ticker" aria-live="polite" hidden></div>
+  <div id="drawerHost"></div>
+  <div id="modalHost"></div>
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
-    <!-- Summary Section -->
-    <div class="summary-section">
-        <div class="clay-card">
-            <div class="card-title">
-                <span class="title-with-icon">
-                    <svg class="svg-icon" viewBox="0 0 24 24"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-5 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z"/></svg>
-                    মেসের মোট হিসাব সামারি টেবিল
-                </span>
-            </div>
-            <div class="table-responsive">
-                <table id="summaryTable">
-                    <thead>
-                        <tr>
-                            <th>বিবরণ / আইটেম</th>
-                            <th class="text-right">মোট পরিমাণ (BDT)</th>
-                            <th class="text-right">জনপ্রতি ভাগ (BDT)</th>
-                        </tr>
-                    </thead>
-                    <tbody id="summaryTableBody"></tbody>
-                </table>
-            </div>
-        </div>
-    </div>
+  <!-- Firebase Bootstrap -->
+  <script type="module">
+    const IS_DEV = (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+    window.IS_DEV_MODE = IS_DEV;
 
-    <!-- Main Member Table -->
-    <div class="clay-card">
-        <div class="card-title">
-            <span class="title-with-icon">
-                <svg class="svg-icon" viewBox="0 0 24 24"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg>
-                সদস্যভিত্তিক বিস্তারিত হিসাব সামারি
-            </span>
-        </div>
-        <div style="margin-bottom: 14px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;">
-            <div style="font-size: 13px; color: #475569; font-weight: 600;">সদস্য নির্বাচন করুন :</div>
-            <select id="memberHighlightSelect" class="drawer-input" style="padding: 6px 12px; font-size: 13px; min-width: 220px;" onchange="highlightMemberColumn(this.value)">
-                <option value="">👤 আপনার নাম নির্বাচন করুন</option>
-            </select>
-        </div>
-        <div class="table-responsive" id="memberTableContainer">
-            <table class="horizontal-table">
-                <thead>
-                    <tr>
-                        <th style="min-width: 190px;">আইটেম / সদস্য</th>
-                        <th class="text-right">আজমাইন</th>
-                        <th class="text-right">রিয়াজ</th>
-                        <th class="text-right">সাকিব</th>
-                        <th class="text-right">ওমর</th>
-                        <th class="text-right">নাফিজ</th>
-                        <th class="text-right">ফারেছ</th>
-                    </tr>
-                </thead>
-                <tbody id="memberTableBody"></tbody>
-            </table>
-        </div>
-    </div>
-
-    <!-- Dynamic Notice Board Section -->
-    <div id="noticeBoardSection" class="clay-card notice-board-card">
-        <div class="card-title title-with-icon">
-            <svg class="svg-icon" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg>
-            মেস নোটিশ বোর্ড & বিশেষ নির্দেশাবলী
-        </div>
-        <div class="notice-container" id="noticeContainer"></div>
-    </div>
-</div>
-
-<!-- ======================================= -->
-<!-- FULL-PAGE TRANSACTION LOG VIEW          -->
-<!-- ======================================= -->
-<div id="txnPage" class="container" style="display: none;">
-    <div class="clay-card">
-        <div class="txn-page-header">
-            <div class="title-with-icon" style="gap: 10px;">
-                <svg class="svg-icon svg-icon-large primary-color" viewBox="0 0 24 24"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-2 10h-4v4h-2v-4H7v-2h4V7h2v4h4v2z"/></svg>
-                <div>
-                    <h2 style="margin:0; font-size: 20px;">ট্রানজেকশন হিস্ট্রি</h2>
-                    <p style="font-size: 13px; color: #64748b; margin-top: 2px;">মেসের যাবতীয় জমা ও খরচের বিস্তারিত তথ্যপত্র</p>
-                </div>
-            </div>
-            <div class="nav-buttons">
-                <button id="txnAdminNavBtn" class="btn clay-btn clay-btn-primary" onclick="handleAdminToggle()">
-                    <svg class="svg-icon" viewBox="0 0 24 24"><path d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z"/></svg>
-                    <span id="txnAdminNavBtnText">এডমিন কন্ট্রোল</span>
-                </button>
-                <button class="btn clay-btn" onclick="hideTxnPage()">
-                    <svg class="svg-icon" viewBox="0 0 24 24"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
-                    ড্যাশবোর্ডে ফিরুন
-                </button>
-            </div>
-        </div>
-
-        <!-- Month Switcher Bar in Txn Page -->
-        <div class="admin-month-bar" id="txnMonthBar">
-            <div class="month-switcher" id="txnMonthSwitcher">
-                <button class="month-nav-btn clay-btn" onclick="prevMonth()" title="আগের মাস" id="txnMonthPrevBtn">
-                    <svg class="svg-icon" viewBox="0 0 24 24">
-                        <path d="M15.41 16.59L10.83 12l4.58-4.59L14 6l-6 6 6 6z" />
-                    </svg>
-                </button>
-                <div class="month-display-wrapper" id="txnMonthDisplayWrapper">
-                    <button class="month-display-btn clay-btn" onclick="toggleMonthDropdown('txnMonthDropdown', 'txnMonthDisplayWrapper')" id="txnMonthDisplayBtn">
-                        <svg class="svg-icon" viewBox="0 0 24 24" style="fill:#2563eb;">
-                            <path d="M17 12h-5v5h5v-5zM16 1v2H8V1H6v2H5c-1.11 0-1.99.9-1.99 2L3 19c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2h-1V1h-2zm3 18H5V8h14v11z" />
-                        </svg>
-                        <span id="txnActiveMonthLabel">লোড হচ্ছে...</span>
-                        <svg class="svg-icon month-chevron" viewBox="0 0 24 24">
-                            <path d="M7 10l5 5 5-5z" />
-                        </svg>
-                    </button>
-                    <div id="txnMonthDropdown" class="month-dropdown" style="display:none;"></div>
-                </div>
-                <button class="month-nav-btn clay-btn" onclick="nextMonth()" title="পরের মাস" id="txnMonthNextBtn">
-                    <svg class="svg-icon" viewBox="0 0 24 24">
-                        <path d="M8.59 16.59L13.17 12 8.59 7.41 10 6l6 6-6 6z" />
-                    </svg>
-                </button>
-            </div>
-        </div>
-
-        <!-- Sheet Actions Toolbar -->
-        <div class="excel-toolbar">
-            <div class="toolbar-left">
-                <div class="search-input-wrapper">
-                    <svg class="svg-icon search-icon" viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
-                    <input type="text" id="txnSearchInput" class="drawer-input" style="padding-left: 32px;" placeholder="সার্চ করুন (নাম/বিবরণ)..." onkeyup="renderTransactions()">
-                </div>
-                <select id="txnMemberFilter" class="drawer-input" onchange="renderTransactions()">
-                    <option value="ALL">সকল মেম্বার</option>
-                </select>
-            </div>
-            <div class="toolbar-right">
-                <div class="export-dropdown-wrapper">
-                    <button id="exportDropdownBtn" class="btn clay-btn clay-btn-primary export-main-btn" onclick="toggleExportDropdown(event)" title="রিপোর্ট এক্সপোর্ট করুন">
-                        <svg class="svg-icon" viewBox="0 0 24 24"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></svg>
-                        <span>Export</span>
-                        <svg class="svg-icon svg-arrow-down" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5z"/></svg>
-                    </button>
-                    <div id="exportMenuDropdown" class="export-menu-dropdown" style="display: none;">
-                        <button class="export-menu-item" onclick="exportMultiSheetExcel(); toggleExportDropdown(false);">
-                            <svg class="svg-icon" style="fill:#16a34a;" viewBox="0 0 24 24"><path d="M14 2H6c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"/></svg>
-                            <div class="export-item-text">
-                                <strong>CSV (Google Sheet)</strong>
-                                <small>৩টি আলাদা শিট সহ মাল্টি-শিট এক্সেল/গুগল শিট</small>
-                            </div>
-                        </button>
-                        <button class="export-menu-item" onclick="exportJSON(); toggleExportDropdown(false);">
-                            <svg class="svg-icon" style="fill:#d97706;" viewBox="0 0 24 24"><path d="M14 2H6c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6zm4 18H6V4h7v5h5v11z"/></svg>
-                            <div class="export-item-text">
-                                <strong>JSON ব্যাকআপ</strong>
-                                <small>সম্পূর্ণ ডাটা স্ট্রাকচার ব্যাকআপ ফাইল (.json)</small>
-                            </div>
-                        </button>
-                        <button class="export-menu-item" onclick="exportPDF(); toggleExportDropdown(false);">
-                            <svg class="svg-icon" style="fill:#dc2626;" viewBox="0 0 24 24"><path d="M19 8H5c-1.66 0-3 1.34-3 3v6h4v4h12v-4h4v-6c0-1.66-1.34-3-3-3zm-3 11H8v-5h8v5zm3-7c-.55 0-1-.45-1-1s.45-1 1-1 1 .45 1 1-.45 1-1 1zm-1-9H6v4h12V3z"/></svg>
-                            <div class="export-item-text">
-                                <strong>PDF রিপোর্ট</strong>
-                                <small>৩টি টেবিলসহ পূর্ণাঙ্গ PDF সংরক্ষণ / প্রিন্ট</small>
-                            </div>
-                        </button>
-                    </div>
-                </div>
-                <button class="btn clay-btn print-toolbar-btn" onclick="exportPDF()" title="প্রিন্ট ভিউ ওপেন করুন">
-                    <svg class="svg-icon" viewBox="0 0 24 24"><path d="M19 8H5c-1.66 0-3 1.34-3 3v6h4v4h12v-4h4v-6c0-1.66-1.34-3-3-3zm-3 11H8v-5h8v5zm3-7c-.55 0-1-.45-1-1s.45-1 1-1 1 .45 1 1-.45 1-1 1zm-1-9H6v4h12V3z"/></svg>
-                    <span>Print</span>
-                </button>
-            </div>
-        </div>
-
-        <!-- Table Sheet Layout -->
-        <div class="table-responsive excel-grid-container">
-            <table class="excel-table">
-                <thead>
-                    <tr>
-                        <th># SL</th>
-                        <th>তারিখ ও সময়</th>
-                        <th>সদস্যের নাম</th>
-                        <th>বিবরণ / নোট</th>
-                        <th class="text-right">জমার পরিমাণ (BDT)</th>
-                        <th id="thAdminAction" class="text-center" style="display:none;">এডমিন অ্যাকশন</th>
-                    </tr>
-                </thead>
-                <tbody id="txnExcelTableBody"></tbody>
-                <tfoot>
-                    <tr class="excel-total-row">
-                        <td colspan="4" class="text-right font-bold">সর্বমোট জমা (Total Deposit):</td>
-                        <td id="excelTotalAmount" class="text-right font-bold text-green">BDT 0.00</td>
-                        <td id="tfAdminAction" style="display:none;"></td>
-                    </tr>
-                </tfoot>
-            </table>
-        </div>
-    </div>
-</div>
-
-<!-- ======================================= -->
-<!-- ADMIN FULL-PAGE VIEW                    -->
-<!-- ======================================= -->
-<div id="adminPage" class="container" style="display: none;">
-
-    <!-- Admin Navbar -->
-    <nav class="navbar clay-card">
-        <div class="brand-container">
-            <div class="logo-box clay-btn-icon" style="background: linear-gradient(145deg, #7c3aed, #6d28d9);">
-                <svg viewBox="0 0 24 24" class="svg-icon" style="width:24px; height:24px; fill:#ffffff;">
-                    <path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4z" />
-                </svg>
-            </div>
-            <div>
-                <div class="brand-title" style="color: #7c3aed;">এডমিন প্যানেল</div>
-                <div class="brand-subtitle">ISOTOPE মেস • ডাটা ম্যানেজমেন্ট কন্ট্রোল</div>
-            </div>
-        </div>
-        <div class="nav-buttons">
-            <button id="developerModeBtn" class="btn clay-btn developer-mode-btn" onclick="toggleDeveloperMode()" aria-pressed="false">
-                <svg class="svg-icon" viewBox="0 0 24 24"><path d="M9.4 16.6 4.8 12l4.6-4.6L8 6l-6 6 6 6 1.4-1.4zM14.6 16.6 19.2 12l-4.6-4.6L16 6l6 6-6 6-1.4-1.4zM13.1 4l-2 16h2L15.1 4h-2z"/></svg>
-                <span id="developerModeBtnText">ডেভেলপার মোড অফ</span>
-            </button>
-            <button class="btn clay-btn clay-btn-danger" onclick="turnOffAdmin()">
-                <svg class="svg-icon" viewBox="0 0 24 24">
-                    <path d="M13 3h-2v10h2V3zm4.83 2.17l-1.42 1.42C17.99 7.86 19 9.81 19 12c0 3.87-3.13 7-7 7s-7-3.13-7-7c0-2.19 1.01-4.14 2.58-5.42L6.17 5.17C4.23 6.82 3 9.26 3 12c0 4.97 4.03 9 9 9s9-4.03 9-9c0-2.74-1.23-5.18-3.17-6.83z" />
-                </svg>
-                মোড অফ
-            </button>
-            <button class="btn clay-btn" onclick="hideAdminPage()">
-                <svg class="svg-icon" viewBox="0 0 24 24">
-                    <path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z" />
-                </svg>
-                ড্যাশবোর্ডে ফিরুন
-            </button>
-        </div>
-    </nav>
-
-    <!-- Admin Month Switcher Bar -->
-    <div class="admin-month-bar" id="adminMonthBar">
-        <div class="month-switcher" id="adminMonthSwitcher">
-            <button class="month-nav-btn clay-btn" onclick="prevMonth()" title="আগের মাস" id="adminMonthPrevBtn">
-                <svg class="svg-icon" viewBox="0 0 24 24">
-                    <path d="M15.41 16.59L10.83 12l4.58-4.59L14 6l-6 6 6 6z" />
-                </svg>
-            </button>
-            <div class="month-display-wrapper" id="adminMonthDisplayWrapper">
-                <button class="month-display-btn clay-btn" onclick="toggleMonthDropdown('adminMonthDropdown', 'adminMonthDisplayWrapper')" id="adminMonthDisplayBtn">
-                    <svg class="svg-icon" viewBox="0 0 24 24" style="fill:#7c3aed;">
-                        <path d="M17 12h-5v5h5v-5zM16 1v2H8V1H6v2H5c-1.11 0-1.99.9-1.99 2L3 19c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2h-1V1h-2zm3 18H5V8h14v11z" />
-                    </svg>
-                    <span id="adminActiveMonthLabel">লোড হচ্ছে...</span>
-                    <svg class="svg-icon month-chevron" viewBox="0 0 24 24">
-                        <path d="M7 10l5 5 5-5z" />
-                    </svg>
-                </button>
-                <div id="adminMonthDropdown" class="month-dropdown" style="display:none;"></div>
-            </div>
-            <button class="month-nav-btn clay-btn" onclick="nextMonth()" title="পরের মাস" id="adminMonthNextBtn">
-                <svg class="svg-icon" viewBox="0 0 24 24">
-                    <path d="M8.59 16.59L13.17 12 8.59 7.41 10 6l6 6-6 6z" />
-                </svg>
-            </button>
-        </div>
-    </div>
-
-    <!-- Admin Page Grid (3 Columns on Desktop) -->
-    <div class="admin-page-grid">
-
-        <!-- Column 1: Left (Deposit Entry + Notice Board + Member Control + Reset Year) -->
-        <div class="admin-grid-col admin-col-left">
-            <!-- Left Sub-Column: Deposit, Member Control, Reset Year -->
-            <div class="admin-col-left-sub">
-                <!-- Card 1: Deposit Entry -->
-                <div class="clay-card admin-page-card admin-action-card" style="order:1;">
-                    <div class="card-title">
-                        <span class="title-with-icon">
-                            <svg class="svg-icon primary-color" viewBox="0 0 24 24"><path d="M11.8 10.9c-2.27-.59-3-1.2-3-2.15 0-1.09 1.01-1.85 2.7-1.85 1.78 0 2.44.85 2.5 2.1h2.21c-.07-1.72-1.12-3.3-3.21-3.81V3h-3v2.16c-1.94.42-3.5 1.68-3.5 3.61 0 2.31 1.91 3.46 4.7 4.13 2.5.6 3 1.48 3 2.41 0 .69-.49 1.79-2.7 1.79-2.06 0-2.87-.92-2.98-2.1h-2.2c.12 2.19 1.76 3.42 3.68 3.83V21h3v-2.15c1.95-.37 3.5-1.5 3.5-3.55 0-2.84-2.43-3.81-4.7-4.4z"/></svg>
-                            মেম্বার ডিপোজিট এন্ট্রি
-                        </span>
-                    </div>
-                    <div class="admin-action-body">
-                        <button class="admin-action-btn" onclick="openDepositModal()">
-                            <svg class="svg-icon" viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
-                            <span>নতুন ডিপোজিট এন্ট্রি</span>
-                        </button>
-                    </div>
-                </div>
-
-                <!-- Card 3: Member Management Control -->
-                <div class="clay-card admin-page-card admin-action-card" style="order:5;">
-                    <div class="card-title">
-                        <span class="title-with-icon">
-                            <svg class="svg-icon primary-color" viewBox="0 0 24 24"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg>
-                            মেম্বার কন্ট্রোল
-                        </span>
-                    </div>
-                    <div class="admin-action-body">
-                        <button class="admin-action-btn admin-action-btn--member" onclick="openMemberManagerModal()">
-                            <svg class="svg-icon" viewBox="0 0 24 24"><path d="M15 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm-9-2V7H4v3H1v2h3v3h2v-3h3v-2H6zm9 4c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
-                            <span>মেম্বার অ্যাড / রিমুভ</span>
-                        </button>
-                    </div>
-                </div>
-
-                <!-- Card 4: Reset Year -->
-                <div class="clay-card admin-page-card admin-action-card" style="order:6;">
-                    <div class="card-title">
-                        <span class="title-with-icon" style="color: #dc2626;">
-                            <svg class="svg-icon" style="fill:#dc2626;" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/></svg>
-                            নতুন বছর শুরু
-                        </span>
-                    </div>
-                    <div class="admin-action-body">
-                        <button class="admin-action-btn admin-action-btn--danger" onclick="openResetYearModal()">
-                            <svg class="svg-icon" viewBox="0 0 24 24"><path d="M17.65 6.35C16.2 4.9 14.21 4 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08c-.82 2.33-3.04 4-5.65 4-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg>
-                            <span>Reset Year (ডাটা রিসেট)</span>
-                        </button>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Right Sub-Column: Notice Board Manager -->
-            <div class="clay-card admin-page-card admin-action-card admin-notice-full-card" style="order:4;">
-                <div class="card-title">
-                    <span class="title-with-icon">
-                        <svg class="svg-icon primary-color" viewBox="0 0 24 24"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 9h-2V5h2v6zm0 4h-2v-2h2v2z"/></svg>
-                        নোটিশ বোর্ড কন্ট্রোল
-                    </span>
-                </div>
-                <div class="admin-action-body">
-                    <button class="admin-action-btn admin-action-btn--notice" onclick="openNoticeModal()">
-                        <svg class="svg-icon" viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
-                        <span>নতুন নোটিশ যোগ করুন</span>
-                    </button>
-                    <div id="adminNoticeList" style="margin-top: 12px;"></div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Column 2: Center (Utility & Fixed Costs) -->
-        <div class="admin-grid-col admin-col-mid" style="order:2;">
-            <div class="clay-card admin-page-card" style="order:2;">
-                <div class="card-title">
-                    <span class="title-with-icon">
-                        <svg class="svg-icon primary-color" viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg>
-                        ইউটিলিটি ও ফিক্সড খরচ
-                    </span>
-                </div>
-                <div id="drawerFixedCostsInputs" class="drawer-inputs-grid"></div>
-                <button class="btn clay-btn clay-btn-primary full-width-btn" onclick="saveFixedCosts()">
-                    <svg class="svg-icon" viewBox="0 0 24 24"><path d="M17 3H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V7l-4-4zm-5 16c-1.66 0-3-1.34-3-3s1.34-3 3-3 3 1.34 3 3-1.34 3-3 3zm3-10H5V5h10v4z"/></svg>
-                    ইউটিলিটি খরচ সেভ করুন
-                </button>
-            </div>
-        </div>
-
-        <!-- Column 3: Right (Member Meals & Adjustment) -->
-        <div class="admin-grid-col admin-col-right" style="order:3;">
-            <div class="clay-card admin-page-card" style="order:3;">
-                <div class="card-title">
-                    <span class="title-with-icon">
-                        <svg class="svg-icon primary-color" viewBox="0 0 24 24"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
-                        সদস্যভিত্তিক মিল ও এডজাস্টমেন্ট
-                    </span>
-                </div>
-                <!-- Member Selector Bar -->
-                <div class="member-selector-bar">
-                    <div class="member-selector-dropdown-wrap">
-                        <span class="member-selector-icon">👤</span>
-                        <select id="adminMemberSelect" class="drawer-input member-selector-dropdown" onchange="renderMemberEditForm()">
-                            <option value="">-- সদস্য নির্বাচন করুন --</option>
-                        </select>
-                    </div>
-                    <div id="memberSelectorBadge" class="member-badge"></div>
-                </div>
-                <!-- Single Member Edit Panel -->
-                <div id="memberEditFormContainer" class="member-edit-panel-container"></div>
-            </div>
-        </div>
-
-    </div>
-</div>
-
-<script type="module">
-    // ============================================================
-    // LOCAL DEV / PRODUCTION SWITCH
-    // ------------------------------------------------------------
-    // In local development, Firebase connects only to the dev namespace:
-    // no production data is read or written, and local developer-mode toggles
-    // never copy data from prod to dev.
-    // In production (Vercel), Firebase reads/writes prod normally and the
-    // developer-mode workflow can copy prod data into the dev namespace.
-    // ============================================================
-    const IS_DEV_MODE = (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
-    window.IS_DEV_MODE = IS_DEV_MODE;
-
-    async function initFirebaseIfNeeded() {
-        if (window.firebaseDb) {
-            return window.firebaseDb;
-        }
-
-        const { initializeApp } = await import("https://www.gstatic.com/firebasejs/12.17.0/firebase-app.js");
-        const { getFirestore } = await import("https://www.gstatic.com/firebasejs/12.17.0/firebase-firestore.js");
-
-        const firebaseConfig = {
-            apiKey: "AIzaSyAckBpcMbXPoWnOQmvtXY10ofknwRJTz2A",
-            authDomain: "isotope-beta.firebaseapp.com",
-            projectId: "isotope-beta",
-            storageBucket: "isotope-beta.firebasestorage.app",
-            messagingSenderId: "419427665548",
-            appId: "1:419427665548:web:624b67b1db48698c121da9",
-            measurementId: "G-TS9R91ZKK1"
-        };
-
-        const app = initializeApp(firebaseConfig);
-        const db = getFirestore(app);
-
-        window.firebaseApp = app;
-        window.firebaseDb = db;
-        window.dispatchEvent(new CustomEvent('firebase-ready'));
-        if (typeof window.loadFromFirestore === 'function') {
-            window.loadFromFirestore();
-        }
-
-        return db;
+    async function initFirebase() {
+      if (window.firebaseDb) return window.firebaseDb;
+      const { initializeApp } = await import('https://www.gstatic.com/firebasejs/12.17.0/firebase-app.js');
+      const { getFirestore } = await import('https://www.gstatic.com/firebasejs/12.17.0/firebase-firestore.js');
+      const firebaseConfig = {
+        apiKey: 'AIzaSyAckBpcMbXPoWnOQmvtXY10ofknwRJTz2A',
+        authDomain: 'isotope-beta.firebaseapp.com',
+        projectId: 'isotope-beta',
+        storageBucket: 'isotope-beta.firebasestorage.app',
+        messagingSenderId: '419427665548',
+        appId: '1:419427665548:web:624b67b1db48698c121da9',
+        measurementId: 'G-TS9R91ZKK1',
+      };
+      window.firebaseApp = initializeApp(firebaseConfig);
+      window.firebaseDb = getFirestore(window.firebaseApp);
+      window.dispatchEvent(new CustomEvent('firebase-ready'));
+      return window.firebaseDb;
     }
 
-    window.initFirebaseIfNeeded = initFirebaseIfNeeded;
-    window.ensureFirebaseReady = initFirebaseIfNeeded;
+    initFirebase().catch(err => console.warn('Firebase offline:', err));
+  </script>
 
-    initFirebaseIfNeeded();
-</script>
+  <!-- App Modules -->
+  <script type="module" src="/js/app.js"></script>
 
-<script src="app.js"></script>
-
-<!-- PWA Service Worker Registration -->
-<script>
-    if ('serviceWorker' in navigator) {
-        if (window.IS_DEV_MODE) {
-            window.addEventListener('load', () => {
-                navigator.serviceWorker.getRegistrations().then((registrations) => {
-                    registrations.forEach((registration) => registration.unregister());
-                });
-                if (window.caches) {
-                    caches.keys().then((keys) => keys.forEach((key) => caches.delete(key)));
-                }
-            });
-        } else {
-            let refreshing = false;
-            navigator.serviceWorker.addEventListener('controllerchange', () => {
-                if (!refreshing) {
-                    refreshing = true;
-                    window.location.reload();
-                }
-            });
-
-            window.addEventListener('load', () => {
-                navigator.serviceWorker.register('/sw.js')
-                    .then((registration) => {
-                        registration.update();
-                    })
-                    .catch((err) => {
-                        console.warn('[PWA] Service Worker registration failed:', err);
-                    });
-            });
-        }
+  <!-- Service Worker Registration -->
+  <script>
+    if ('serviceWorker' in navigator && !window.IS_DEV_MODE) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('/sw.js').then(r => r.update()).catch(() => {});
+      });
     }
-</script>
-
+  </script>
 </body>
 </html>
