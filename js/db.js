@@ -74,6 +74,9 @@ export function persistCacheLocally() {
       customAdjLabel: state.customAdjLabel,
       masterMembers: state.masterMembers,
       months: state.months,
+      paymentMethods: state.paymentMethods || [],
+      contacts: state.contacts || [],
+      wheelHistory: state.wheelHistory || [],
       updatedAt: new Date().toISOString(),
     }));
   } catch (e) {
@@ -88,6 +91,9 @@ export function loadCacheLocally() {
     const parsed = JSON.parse(raw);
     if (!parsed || typeof parsed !== 'object') return false;
     if (Array.isArray(parsed.masterMembers)) state.masterMembers = parsed.masterMembers;
+    if (Array.isArray(parsed.paymentMethods)) state.paymentMethods = parsed.paymentMethods;
+    if (Array.isArray(parsed.contacts)) state.contacts = parsed.contacts;
+    if (Array.isArray(parsed.wheelHistory)) state.wheelHistory = parsed.wheelHistory;
     if (parsed.months && typeof parsed.months === 'object') state.months = parsed.months;
     if (parsed.activeMonth) state.activeMonth = parsed.activeMonth;
     if (parsed.customAdjLabel) state.customAdjLabel = parsed.customAdjLabel;
@@ -164,6 +170,9 @@ export async function saveAllToFirestore({ includeConfig = true } = {}) {
       activeMonth: state.activeMonth,
       customAdjLabel: state.customAdjLabel || DEFAULT_CUSTOM_ADJ_LABEL_BN,
       currency: 'BDT',
+      paymentMethods: state.paymentMethods || [],
+      contacts: state.contacts || [],
+      wheelHistory: state.wheelHistory || [],
       environment: targetEnv,
       schemaVersion: SCHEMA_VERSION,
       updatedAt: now,
@@ -222,6 +231,9 @@ export async function loadFromFirestore() {
       if (!state.adminPasswordHash && cfgData.adminPassword) state.legacyPassword = cfgData.adminPassword;
       if (cfgData.customAdjLabel) state.customAdjLabel = cfgData.customAdjLabel;
       if (cfgData.activeMonth) state.activeMonth = cfgData.activeMonth;
+      if (Array.isArray(cfgData.paymentMethods)) state.paymentMethods = cfgData.paymentMethods;
+      if (Array.isArray(cfgData.contacts)) state.contacts = cfgData.contacts;
+      if (Array.isArray(cfgData.wheelHistory)) state.wheelHistory = cfgData.wheelHistory;
     }
 
     // 2. Member registry (fallback to legacy members/registry)

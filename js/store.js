@@ -22,6 +22,9 @@ export const state = {
   customAdjLabel: DEFAULT_CUSTOM_ADJ_LABEL_BN,
   masterMembers: [],
   months: {},              // { "2027-01": MonthDoc }
+  paymentMethods: [],      // Manager display-only payment accounts
+  contacts: [],            // Important mess contacts (multiple phones each)
+  wheelHistory: [],        // Previous Lucky Wheel draw winners
   // Active month shortcuts updated via hydrateActiveMonth()
   fixedCosts: { ...EMPTY_FIXED_COSTS },
   billStatus: { ...EMPTY_BILL_STATUS },

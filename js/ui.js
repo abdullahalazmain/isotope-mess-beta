@@ -9,6 +9,9 @@ import {
 } from './config.js';
 import { escapeHtml, isLocalDevHost, normalizeName } from './security.js';
 import {
+  drawLuckyWheel, renderContactsView, renderPaymentsView, renderWheelView,
+} from './features.js';
+import {
   computeMonthMetrics, getSelectedMember, getYearFromKey, isMemberActiveInMonth, state,
 } from './store.js';
 
@@ -44,7 +47,7 @@ export function renderChrome() {
   // Nav active states & labels
   document.querySelectorAll('[data-nav]').forEach(btn => {
     const target = btn.getAttribute('data-nav');
-    const isActive = (target === state.activeTab) || (target === 'more' && state.activeTab === 'admin');
+    const isActive = (target === state.activeTab) || (target === 'more' && ['admin', 'payments', 'contacts', 'wheel'].includes(state.activeTab));
     if (isActive) btn.setAttribute('aria-current', 'page');
     else btn.removeAttribute('aria-current');
   });
@@ -127,9 +130,13 @@ export function renderMainView() {
   if (state.activeTab === 'home') body = renderHomeView();
   else if (state.activeTab === 'mess') body = renderMessView();
   else if (state.activeTab === 'txns') body = renderTxnsView();
+  else if (state.activeTab === 'payments') body = renderPaymentsView();
+  else if (state.activeTab === 'contacts') body = renderContactsView();
+  else if (state.activeTab === 'wheel') body = renderWheelView();
   else if (state.activeTab === 'admin') body = state.isAdmin ? renderAdminView() : renderMessView();
 
   root.innerHTML = integrityBanner + devBanner + body;
+  if (state.activeTab === 'wheel') drawLuckyWheel();
 }
 
 // ---------- 1. HOME VIEW (Clean Personal Account, NO Formula Clutter, NO Per-Member Bill Badges) ----------

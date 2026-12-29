@@ -557,6 +557,78 @@ button.kpi-card { cursor: pointer; }
   display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-3);
 }
 
+/* ---------- Payment Method & Contact Cards ---------- */
+.info-card-grid {
+  display: grid; gap: var(--gap-card);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+}
+.pay-card, .contact-card {
+  padding: var(--space-4);
+  display: flex; flex-direction: column; gap: var(--space-3);
+}
+.pay-number-box, .contact-phone-row {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: var(--space-2); padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-control); background: var(--bg-surface-subtle);
+}
+.pay-number { font: var(--title-md); font-weight: var(--weight-bold); letter-spacing: 0.02em; word-break: break-all; }
+.mini-action-btn {
+  min-height: 2rem; padding: 0 var(--space-2);
+  border-radius: var(--radius-sm); border: var(--line-edge);
+  background: var(--bg-surface); color: var(--text-primary);
+  font: var(--caption); font-weight: var(--weight-semibold);
+  cursor: pointer; display: inline-flex; align-items: center; gap: 4px;
+  text-decoration: none; white-space: nowrap; flex: none;
+}
+
+/* ---------- Lucky Wheel (wheelofnames.com style) ---------- */
+.wheel-layout {
+  display: grid; gap: var(--gap-section);
+  grid-template-columns: 1fr;
+  align-items: start;
+}
+@media (min-width: 820px) {
+  .wheel-layout { grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr); }
+}
+.wheel-stage {
+  position: relative; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: var(--space-4);
+  padding: var(--space-4);
+}
+.wheel-canvas-wrap {
+  position: relative; width: min(100%, 22rem); aspect-ratio: 1 / 1;
+  display: grid; place-items: center;
+}
+.wheel-canvas { width: 100%; height: 100%; display: block; }
+.wheel-pointer {
+  position: absolute; right: -8px; top: 50%; transform: translateY(-50%);
+  width: 0; height: 0;
+  border-top: 14px solid transparent;
+  border-bottom: 14px solid transparent;
+  border-right: 26px solid var(--brand-primary);
+  filter: drop-shadow(0 2px 4px rgba(0,0,0,0.25));
+  z-index: 2;
+}
+.wheel-center-btn {
+  position: absolute; width: 4.5rem; height: 4.5rem;
+  border-radius: var(--radius-pill); border: 4px solid var(--bg-surface-elevated);
+  background: var(--brand-primary); color: var(--text-inverse);
+  font: var(--label); font-weight: var(--weight-bold);
+  cursor: pointer; box-shadow: var(--elevation-float); z-index: 3;
+}
+.wheel-center-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+.wheel-entry-row {
+  display: flex; align-items: center; gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-control); background: var(--bg-surface-subtle);
+}
+.wheel-swatch { width: 12px; height: 12px; border-radius: 3px; flex: none; }
+.drawer-footer-brand {
+  margin-top: auto; padding-top: var(--space-3);
+  border-top: var(--line-divider); text-align: center;
+  display: flex; flex-direction: column; gap: 3px;
+}
+
 /* ---------- Custom Date/Time Quick Chips ---------- */
 .dt-chip-row { display: flex; gap: var(--space-2); flex-wrap: wrap; }
 .dt-chip {
