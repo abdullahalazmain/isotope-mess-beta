@@ -22,6 +22,22 @@ export const MONTH_NAMES = {
   en: ['January','February','March','April','May','June','July','August','September','October','November','December'],
 };
 
+// Mess-specific notice types (single source of truth for labels & colors)
+export const NOTICE_TYPES = [
+  { key: 'info',      bn: 'সাধারণ তথ্য',   en: 'Info',      cls: 'notice-item--info',      pill: 'credit' },
+  { key: 'urgent',    bn: 'জরুরি',         en: 'Urgent',    cls: 'notice-item--urgent',    pill: 'due' },
+  { key: 'warning',   bn: 'সতর্কতা',       en: 'Warning',   cls: 'notice-item--warning',   pill: 'warn' },
+  { key: 'objection', bn: 'অভিযোগ / আপত্তি', en: 'Objection', cls: 'notice-item--objection', pill: 'due' },
+  { key: 'bazar',     bn: 'বাজার',         en: 'Bazar',     cls: 'notice-item--bazar',     pill: 'paid' },
+  { key: 'meal',      bn: 'মিল',           en: 'Meals',     cls: 'notice-item--meal',      pill: 'warn' },
+  { key: 'payment',   bn: 'পেমেন্ট / বিল', en: 'Payment',   cls: 'notice-item--payment',   pill: 'credit' },
+  { key: 'success',   bn: 'সম্পন্ন',       en: 'Success',   cls: 'notice-item--success',   pill: 'paid' },
+];
+
+export function getNoticeTypeMeta(typeKey) {
+  return NOTICE_TYPES.find(x => x.key === typeKey) || NOTICE_TYPES[0];
+}
+
 export const EMPTY_FIXED_COSTS = Object.freeze({
   electricity: 0,
   gas: 0,
@@ -193,7 +209,17 @@ export const I18N = {
     copiedOk: 'কপি করা হয়েছে',
     copyBtn: 'কপি',
     callBtn: 'কল',
-    advancedWeights: 'অ্যাডভান্সড (সম্ভাবনা %)',
+    advancedWeights: 'অ্যাডভান্সড (রেশিও)',
+    ratioLabel: 'রেশিও',
+    resetRatioBtn: 'রেশিও রিসেট',
+    installNowBtn: 'এখনই ইনস্টল করুন',
+    installInstalledMsg: 'অ্যাপটি ইতিমধ্যে আপনার ডিভাইসে ইনস্টল করা আছে।',
+    installFallbackHint: 'ব্রাউজারে সরাসরি পপআপ না এলে নিচের ধাপগুলো অনুসরণ করুন:',
+    installApp: 'অ্যাপ ইনস্টল করুন',
+    installAppSub: 'হোম স্ক্রিনে যুক্ত করার ধাপসমূহ',
+    installStep: 'ধাপ',
+    moreNumbers: 'আরও',
+    lessNumbers: 'কম',
     duplicate: 'ডুপ্লিকেট',
     accountName: 'অ্যাকাউন্টের নাম',
     accountNumber: 'অ্যাকাউন্ট / নাম্বার',
@@ -389,7 +415,17 @@ export const I18N = {
     copiedOk: 'Copied to clipboard',
     copyBtn: 'Copy',
     callBtn: 'Call',
-    advancedWeights: 'Advanced (Weights %)',
+    advancedWeights: 'Advanced (Ratio)',
+    ratioLabel: 'Ratio',
+    resetRatioBtn: 'Reset ratio',
+    installNowBtn: 'Install now',
+    installInstalledMsg: 'This app is already installed on your device.',
+    installFallbackHint: 'If the browser prompt does not appear, follow the steps below:',
+    installApp: 'Install App',
+    installAppSub: 'Add to your home screen step by step',
+    installStep: 'Step',
+    moreNumbers: 'more',
+    lessNumbers: 'Hide',
     duplicate: 'Duplicate',
     accountName: 'Account name',
     accountNumber: 'Account / number',
@@ -462,6 +498,7 @@ const ICONS = {
   user: '<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
   lock: '<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
   code: '<polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/>',
+  copy: '<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
   printer: '<path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"/><rect x="6" y="14" width="12" height="8" rx="1"/>',
   settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
   calendar: '<path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/>',
