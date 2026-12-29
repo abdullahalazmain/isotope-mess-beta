@@ -22,8 +22,13 @@ import {
   state, syncMembersForMonth,
 } from './store.js';
 import {
+  drawLuckyWheel, resetWheelEntriesToMembers, spinLuckyWheel, wheelState,
+} from './features.js';
+import {
   renderMainView, renderOnboardingScreen, setAdminTab,
-  setHighlightedMessMember, setSelectedEditMember, setTxnFilter, showToast, t,
+  setHighlightedMessMember, setSelectedDepositMember,
+  setSelectedEditMember, setSelectedJoinMonth, setSelectedNoticeType,
+  setTxnFilter, showToast, t,
 } from './ui.js';
 
 let pendingOnboardingId = '';
@@ -183,6 +188,33 @@ function openMoreDrawer() {
             ${icon('chevRight', 'icon-sm')}
           </button>
 
+          <button type="button" class="iso-row iso-act" style="width:100%;border:0;text-align:left;cursor:pointer;" data-action="open-feature" data-tab="payments">
+            ${icon('receipt')}
+            <div>
+              <div class="row-title">${escapeHtml(t('paymentMethods'))}</div>
+              <div class="row-sub">${escapeHtml(t('paymentMethodsSub'))}</div>
+            </div>
+            ${icon('chevRight', 'icon-sm')}
+          </button>
+
+          <button type="button" class="iso-row iso-act" style="width:100%;border:0;text-align:left;cursor:pointer;" data-action="open-feature" data-tab="contacts">
+            ${icon('users')}
+            <div>
+              <div class="row-title">${escapeHtml(t('contacts'))}</div>
+              <div class="row-sub">${escapeHtml(t('contactsSub'))}</div>
+            </div>
+            ${icon('chevRight', 'icon-sm')}
+          </button>
+
+          <button type="button" class="iso-row iso-act" style="width:100%;border:0;text-align:left;cursor:pointer;" data-action="open-feature" data-tab="wheel">
+            ${icon('settings')}
+            <div>
+              <div class="row-title">${escapeHtml(t('luckyWheel'))}</div>
+              <div class="row-sub">${escapeHtml(t('luckyWheelSub'))}</div>
+            </div>
+            ${icon('chevRight', 'icon-sm')}
+          </button>
+
           <button type="button" class="iso-row iso-act" style="width:100%;border:0;text-align:left;cursor:pointer;" data-action="open-member-picker">
             ${icon('user')}
             <div>
@@ -225,8 +257,9 @@ function openMoreDrawer() {
           </div>
         </div>
 
-        <div class="t-caption muted" style="margin-top:auto;text-align:center;">
-          Isotope Mess v4.0 · ${isLocalDevHost() || state.developerMode ? 'DEV' : 'PROD'}
+        <div class="drawer-footer-brand">
+          <div class="t-caption" style="font-weight:var(--weight-semibold);color:var(--text-primary);">Isotope Mess · v4.7 (${escapeHtml((isLocalDevHost() || state.developerMode) ? t('devLabel') : t('prodLabel'))})</div>
+          <div class="t-micro muted">© 2026–2027 Abdullah Al Azmain</div>
         </div>
       </aside>
     </div>`;
@@ -1305,6 +1338,334 @@ document.addEventListener('submit', async (e) => {
     } catch (err) {
       showToast(err.message || 'Reset failed', 'error');
     }
+  }
+});
+
+// ---------- New Features: Payment Methods, Contacts, Lucky Wheel ----------
+function openPaymentMethodSheet(item = null) {
+  const isEdit = Boolean(item);
+  openSheet(`
+    <div class="modal-head">
+      <h2 class="t-title-lg" style="margin:0;">${escapeHtml(isEdit ? t('edit') : t('addPaymentMethod'))}</h2>
+      <button type="button" class="iso-icon-btn iso-act" data-action="close-modal" aria-label="${escapeHtml(t('close'))}">${icon('x')}</button>
+    </div>
+    <form class="stack" data-form="save-payment">
+      <input type="hidden" name="id" value="${isEdit ? escapeHtml(item.id) : ''}">
+      <div class="field-group">
+        <label class="field-label" for="pm_prov">${escapeHtml(t('providerLabel'))}</label>
+        <input id="pm_prov" name="provider" type="text" class="iso-field" value="${isEdit ? escapeHtml(item.provider || '') : 'bKash'}" required placeholder="bKash / Nagad / Rocket / DBBL">
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="pm_type">${escapeHtml(t('accountType'))}</label>
+        <input id="pm_type" name="type" type="text" class="iso-field" value="${isEdit ? escapeHtml(item.type || '') : 'Personal'}" placeholder="Personal / Agent / Bank">
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="pm_name">${escapeHtml(t('accountName'))}</label>
+        <input id="pm_name" name="accountName" type="text" class="iso-field" value="${isEdit ? escapeHtml(item.accountName || '') : ''}">
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="pm_num">${escapeHtml(t('accountNumber'))}</label>
+        <input id="pm_num" name="number" type="text" class="iso-field" value="${isEdit ? escapeHtml(item.number || '') : ''}" required>
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="pm_branch">${escapeHtml(t('branchName'))}</label>
+        <input id="pm_branch" name="branch" type="text" class="iso-field" value="${isEdit ? escapeHtml(item.branch || '') : ''}">
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="iso-btn iso-btn--secondary iso-act" data-action="close-modal">${escapeHtml(t('cancel'))}</button>
+        <button type="submit" class="iso-btn iso-btn--primary iso-act">${escapeHtml(t('save'))}</button>
+      </div>
+    </form>`);
+}
+
+function openContactSheet(item = null) {
+  const isEdit = Boolean(item);
+  const phonesStr = isEdit
+    ? (Array.isArray(item.phones) ? item.phones.join(', ') : (item.phone || ''))
+    : '';
+  openSheet(`
+    <div class="modal-head">
+      <h2 class="t-title-lg" style="margin:0;">${escapeHtml(isEdit ? t('edit') : t('addContact'))}</h2>
+      <button type="button" class="iso-icon-btn iso-act" data-action="close-modal" aria-label="${escapeHtml(t('close'))}">${icon('x')}</button>
+    </div>
+    <form class="stack" data-form="save-contact">
+      <input type="hidden" name="id" value="${isEdit ? escapeHtml(item.id) : ''}">
+      <div class="field-group">
+        <label class="field-label" for="ct_name">${escapeHtml(t('memberName'))}</label>
+        <input id="ct_name" name="name" type="text" class="iso-field" value="${isEdit ? escapeHtml(item.name || '') : ''}" required>
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="ct_cat">${escapeHtml(t('providerLabel'))}</label>
+        <input id="ct_cat" name="category" type="text" class="iso-field" value="${isEdit ? escapeHtml(item.category || '') : ''}" placeholder="Wi-Fi / Water / Landlord / Khala / Manager">
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="ct_phones">${escapeHtml(t('phone'))}</label>
+        <textarea id="ct_phones" name="phones" class="iso-field" rows="2" required placeholder="017XXXXXXXX, 018XXXXXXXX">${escapeHtml(phonesStr)}</textarea>
+        <span class="t-caption muted">${escapeHtml(t('phoneNumbersHint'))}</span>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="iso-btn iso-btn--secondary iso-act" data-action="close-modal">${escapeHtml(t('cancel'))}</button>
+        <button type="submit" class="iso-btn iso-btn--primary iso-act">${escapeHtml(t('save'))}</button>
+      </div>
+    </form>`);
+}
+
+function openWinnerSheet(entry, idx) {
+  const purpose = wheelState.purpose || t('luckyWheel');
+  const prevCount = (state.wheelHistory || []).filter(h => h.purpose === purpose).length;
+  const rank = prevCount + 1;
+
+  state.wheelHistory = Array.isArray(state.wheelHistory) ? state.wheelHistory : [];
+  state.wheelHistory.push({
+    id: String(Date.now()),
+    purpose,
+    winner: entry.name,
+    rank,
+    date: new Date().toLocaleString('en-GB'),
+  });
+  saveAllToFirestore({ includeConfig: true }).catch(() => {});
+
+  openSheet(`
+    <div style="text-align:center;display:flex;flex-direction:column;align-items:center;gap:var(--space-3);padding-block:var(--space-3);">
+      <span class="state-pill state-pill--paid">#${rank} · ${escapeHtml(purpose)}</span>
+      <div class="iso-avatar iso-avatar--lg" style="width:4rem;height:4rem;font-size:1.75rem;">${escapeHtml(entry.name.charAt(0).toUpperCase())}</div>
+      <h2 class="t-title-lg" style="margin:0;font-size:1.75rem;">${escapeHtml(entry.name)}</h2>
+    </div>
+    <div class="modal-actions" style="justify-content:center;">
+      <button type="button" class="iso-btn iso-btn--secondary iso-act" data-action="wheel-keep">${escapeHtml(t('keepBtn'))}</button>
+      <button type="button" class="iso-btn iso-btn--danger iso-act" data-action="wheel-remove-winner" data-idx="${idx}">${escapeHtml(t('removeBtn'))}</button>
+    </div>`);
+}
+
+document.addEventListener('click', async (e) => {
+  const el = e.target.closest('[data-action]');
+  if (!el) return;
+  const act = el.getAttribute('data-action');
+
+  if (act === 'open-feature') {
+    closeMoreDrawer();
+    state.activeTab = el.getAttribute('data-tab');
+    renderMainView();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  } else if (act === 'copy-text') {
+    const txt = el.getAttribute('data-text') || '';
+    try { await navigator.clipboard.writeText(txt); showToast(t('copiedOk'), 'success'); }
+    catch { showToast(txt, 'info'); }
+  } else if (act === 'feature-edit-pay') {
+    if (!state.isAdmin && !isLocalDevHost()) { openAdminUnlockModal(false); return; }
+    state.isAdmin = true;
+    openPaymentMethodSheet(null);
+  } else if (act === 'edit-pay-item') {
+    const found = (state.paymentMethods || []).find(x => String(x.id) === el.getAttribute('data-id'));
+    if (found) openPaymentMethodSheet(found);
+  } else if (act === 'delete-pay-item') {
+    const id = el.getAttribute('data-id');
+    openConfirmSheet(t('confirmActionTitle'), t('confirmDeleteMsg'), async () => {
+      state.paymentMethods = (state.paymentMethods || []).filter(x => String(x.id) !== String(id));
+      await commitSave(true);
+    }, true);
+  } else if (act === 'feature-edit-contact') {
+    if (!state.isAdmin && !isLocalDevHost()) { openAdminUnlockModal(false); return; }
+    state.isAdmin = true;
+    openContactSheet(null);
+  } else if (act === 'edit-contact-item') {
+    const found = (state.contacts || []).find(x => String(x.id) === el.getAttribute('data-id'));
+    if (found) openContactSheet(found);
+  } else if (act === 'delete-contact-item') {
+    const id = el.getAttribute('data-id');
+    openConfirmSheet(t('confirmActionTitle'), t('confirmDeleteMsg'), async () => {
+      state.contacts = (state.contacts || []).filter(x => String(x.id) !== String(id));
+      await commitSave(true);
+    }, true);
+  } else if (act === 'wheel-stage') {
+    const nextStage = el.getAttribute('data-stage');
+    if (nextStage !== 'history' && !state.isAdmin && !isLocalDevHost()) {
+      openAdminUnlockModal(false);
+      return;
+    }
+    if (nextStage !== 'history') state.isAdmin = true;
+    wheelState.stage = nextStage;
+    renderMainView();
+  } else if (act === 'wheel-unlock-admin') {
+    if (isLocalDevHost()) { state.isAdmin = true; wheelState.stage = 'setup'; renderMainView(); return; }
+    openAdminUnlockModal(false);
+  } else if (act === 'wheel-delete-group') {
+    if (!state.isAdmin && !isLocalDevHost()) { openAdminUnlockModal(false); return; }
+    const purpose = el.getAttribute('data-purpose');
+    openConfirmSheet(t('confirmActionTitle'), t('confirmDeleteMsg'), async () => {
+      state.wheelHistory = (state.wheelHistory || []).filter(h => (h.purpose || 'General') !== purpose);
+      await commitSave(true);
+    }, true);
+  } else if (act === 'open-adm-dep-member-picker') {
+    const members = state.members || [];
+    openSheet(`
+      <div class="modal-head">
+        <h2 class="t-title-lg" style="margin:0;">${escapeHtml(t('memberName'))}</h2>
+        <button type="button" class="iso-icon-btn iso-act" data-action="close-modal" aria-label="${escapeHtml(t('close'))}">${icon('x')}</button>
+      </div>
+      <div class="member-pick-list">
+        ${members.map(m => `
+          <button type="button" class="member-pick-btn iso-act" data-action="pick-adm-dep-member" data-name="${escapeHtml(m.name)}">
+            <div class="iso-avatar" aria-hidden="true">${escapeHtml(m.name.charAt(0).toUpperCase())}</div>
+            <span class="t-body" style="flex:1;">${escapeHtml(m.name)}</span>
+          </button>`).join('')}
+      </div>`);
+  } else if (act === 'pick-adm-dep-member') {
+    setSelectedDepositMember(el.getAttribute('data-name'));
+    closeSheet();
+    renderMainView();
+  } else if (act === 'open-adm-edit-member-picker') {
+    const members = state.members || [];
+    openSheet(`
+      <div class="modal-head">
+        <h2 class="t-title-lg" style="margin:0;">${escapeHtml(t('selectMember'))}</h2>
+        <button type="button" class="iso-icon-btn iso-act" data-action="close-modal" aria-label="${escapeHtml(t('close'))}">${icon('x')}</button>
+      </div>
+      <div class="member-pick-list">
+        ${members.map(m => `
+          <button type="button" class="member-pick-btn iso-act" data-action="pick-adm-edit-member" data-name="${escapeHtml(m.name)}">
+            <div class="iso-avatar" aria-hidden="true">${escapeHtml(m.name.charAt(0).toUpperCase())}</div>
+            <span class="t-body" style="flex:1;">${escapeHtml(m.name)}</span>
+          </button>`).join('')}
+      </div>`);
+  } else if (act === 'pick-adm-edit-member') {
+    setSelectedEditMember(el.getAttribute('data-name'));
+    closeSheet();
+    renderMainView();
+  } else if (act === 'open-adm-join-month-picker') {
+    const year = getYearFromKey(state.activeMonth);
+    const months = Array.from({ length: 12 }, (_, i) => `${year}-${String(i + 1).padStart(2, '0')}`);
+    openSheet(`
+      <div class="modal-head">
+        <h2 class="t-title-lg" style="margin:0;">${escapeHtml(t('joinMonth'))}</h2>
+        <button type="button" class="iso-icon-btn iso-act" data-action="close-modal" aria-label="${escapeHtml(t('close'))}">${icon('x')}</button>
+      </div>
+      <div class="member-pick-list">
+        ${months.map(k => `
+          <button type="button" class="member-pick-btn iso-act" data-action="pick-adm-join-month" data-month="${k}">
+            ${icon('calendar', 'icon-sm')}
+            <span class="t-body" style="flex:1;">${escapeHtml(formatMonthLabel(k, state.lang))}</span>
+          </button>`).join('')}
+      </div>`);
+  } else if (act === 'pick-adm-join-month') {
+    setSelectedJoinMonth(el.getAttribute('data-month'));
+    closeSheet();
+    renderMainView();
+  } else if (act === 'open-adm-notice-type-picker') {
+    const opts = [['info', 'Info'], ['warning', 'Warning'], ['urgent', 'Urgent'], ['success', 'Success']];
+    openSheet(`
+      <div class="modal-head">
+        <h2 class="t-title-lg" style="margin:0;">${escapeHtml(t('noticeType'))}</h2>
+        <button type="button" class="iso-icon-btn iso-act" data-action="close-modal" aria-label="${escapeHtml(t('close'))}">${icon('x')}</button>
+      </div>
+      <div class="member-pick-list">
+        ${opts.map(([k, lbl]) => `
+          <button type="button" class="member-pick-btn iso-act" data-action="pick-adm-notice-type" data-type="${k}">
+            <span class="t-body" style="flex:1;">${lbl}</span>
+          </button>`).join('')}
+      </div>`);
+  } else if (act === 'pick-adm-notice-type') {
+    setSelectedNoticeType(el.getAttribute('data-type'));
+    closeSheet();
+    renderMainView();
+  } else if (act === 'wheel-spin') {
+    if (!state.isAdmin && !isLocalDevHost()) { openAdminUnlockModal(false); return; }
+    spinLuckyWheel((winner, idx) => openWinnerSheet(winner, idx));
+  } else if (act === 'wheel-keep') {
+    closeSheet();
+  } else if (act === 'wheel-remove-winner') {
+    const idx = parseInt(el.getAttribute('data-idx'), 10);
+    if (Number.isFinite(idx)) wheelState.entries.splice(idx, 1);
+    closeSheet();
+    renderMainView();
+  } else if (act === 'wheel-shuffle') {
+    for (let i = wheelState.entries.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [wheelState.entries[i], wheelState.entries[j]] = [wheelState.entries[j], wheelState.entries[i]];
+    }
+    renderMainView();
+  } else if (act === 'wheel-toggle-weights') {
+    wheelState.showWeights = !wheelState.showWeights;
+    renderMainView();
+  } else if (act === 'wheel-reset-entries') {
+    resetWheelEntriesToMembers();
+    renderMainView();
+  } else if (act === 'wheel-dup-entry') {
+    const found = wheelState.entries.find(x => x.id === el.getAttribute('data-id'));
+    if (found) {
+      wheelState.entries.push({ id: `we-${Date.now()}-${Math.random().toString(36).slice(2,5)}`, name: found.name, weight: found.weight });
+      renderMainView();
+    }
+  } else if (act === 'wheel-del-entry') {
+    const id = el.getAttribute('data-id');
+    wheelState.entries = wheelState.entries.filter(x => x.id !== id);
+    renderMainView();
+  }
+});
+
+document.addEventListener('change', (e) => {
+  const id = e.target.getAttribute('data-wheel-weight');
+  if (!id) return;
+  const entry = wheelState.entries.find(x => x.id === id);
+  if (entry) {
+    entry.weight = Math.max(0.1, Number(e.target.value) || 1);
+    drawLuckyWheel();
+  }
+});
+
+document.addEventListener('submit', async (e) => {
+  const form = e.target.closest('form[data-form]');
+  if (!form) return;
+  const kind = form.getAttribute('data-form');
+  if (!['save-payment', 'save-contact', 'wheel-setup', 'wheel-add-entry'].includes(kind)) return;
+  e.preventDefault();
+  const fd = new FormData(form);
+
+  if (kind === 'save-payment') {
+    const id = fd.get('id') ? String(fd.get('id')) : String(Date.now());
+    const item = {
+      id,
+      provider: sanitizeText(fd.get('provider'), 40),
+      type: sanitizeText(fd.get('type'), 40),
+      accountName: sanitizeText(fd.get('accountName'), 80),
+      number: sanitizeText(fd.get('number'), 60),
+      branch: sanitizeText(fd.get('branch'), 80),
+    };
+    openConfirmSheet(t('confirmActionTitle'), t('confirmSaveMsg'), async () => {
+      state.paymentMethods = Array.isArray(state.paymentMethods) ? state.paymentMethods : [];
+      const idx = state.paymentMethods.findIndex(x => String(x.id) === id);
+      if (idx >= 0) state.paymentMethods[idx] = item;
+      else state.paymentMethods.push(item);
+      await commitSave(true);
+    });
+  } else if (kind === 'save-contact') {
+    const id = fd.get('id') ? String(fd.get('id')) : String(Date.now());
+    const phones = String(fd.get('phones') || '').split(/[\n,]+/).map(s => s.trim()).filter(Boolean);
+    if (phones.length === 0) return;
+    const item = {
+      id,
+      name: sanitizeText(fd.get('name'), 80),
+      category: sanitizeText(fd.get('category'), 50),
+      phones,
+    };
+    openConfirmSheet(t('confirmActionTitle'), t('confirmSaveMsg'), async () => {
+      state.contacts = Array.isArray(state.contacts) ? state.contacts : [];
+      const idx = state.contacts.findIndex(x => String(x.id) === id);
+      if (idx >= 0) state.contacts[idx] = item;
+      else state.contacts.push(item);
+      await commitSave(true);
+    });
+  } else if (kind === 'wheel-setup') {
+    wheelState.purpose = sanitizeText(fd.get('purpose'), 80);
+    wheelState.durationSec = Math.max(2, Math.min(15, Number(fd.get('durationSec')) || 5));
+    wheelState.stage = 'wheel';
+    renderMainView();
+  } else if (kind === 'wheel-add-entry') {
+    const name = sanitizeText(fd.get('name'), 60);
+    if (!name) return;
+    wheelState.entries.push({ id: `we-${Date.now()}`, name, weight: 1 });
+    form.reset();
+    renderMainView();
   }
 });
 
