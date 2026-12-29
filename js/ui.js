@@ -20,12 +20,20 @@ export const t = (key) => I18N[state.lang]?.[key] || I18N.en[key] || key;
 let activeAdminTab = 'deposit';
 let txnFilterMember = '';
 let selectedEditMember = '';
+let selectedDepositMember = '';
+let selectedJoinMonth = '';
+let selectedNoticeType = 'info';
 let highlightedMessMember = '';
 
 export function setAdminTab(tab) { activeAdminTab = tab; }
 export function getAdminTab() { return activeAdminTab; }
 export function setTxnFilter(memberName) { txnFilterMember = memberName || ''; }
 export function setSelectedEditMember(name) { selectedEditMember = name || ''; }
+export function setSelectedDepositMember(name) { selectedDepositMember = name || ''; }
+export function setSelectedJoinMonth(key) { selectedJoinMonth = key || ''; }
+export function setSelectedNoticeType(type) { selectedNoticeType = type || 'info'; }
+export function getSelectedJoinMonth() { return selectedJoinMonth || state.activeMonth; }
+export function getSelectedNoticeType() { return selectedNoticeType || 'info'; }
 export function setHighlightedMessMember(name) { highlightedMessMember = name || ''; }
 
 function dotPill(kind, label) {
@@ -571,6 +579,8 @@ function renderAdminView() {
 
 function renderAdminDepositTab() {
   const names = state.members.map(m => m.name);
+  const activeDepMem = names.includes(selectedDepositMember) ? selectedDepositMember : (names[0] || '');
+  selectedDepositMember = activeDepMem;
 
   return `
     <div class="admin-grid">
@@ -584,10 +594,15 @@ function renderAdminDepositTab() {
           <input type="hidden" name="txnType" id="adminTxnType" value="deposit">
           <div class="form-grid">
             <div class="field-group">
-              <label class="field-label" for="admTxnMember">${escapeHtml(t('memberName'))}</label>
-              <select id="admTxnMember" name="member" class="iso-field" required>
-                ${names.map(n => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join('')}
-              </select>
+              <label class="field-label">${escapeHtml(t('memberName'))}</label>
+              <input type="hidden" name="member" value="${escapeHtml(activeDepMem)}">
+              <button type="button" class="iso-select-trigger iso-act" style="max-width:none;" data-action="open-adm-dep-member-picker">
+                <span class="row-inline" style="min-width:0;">
+                  <span class="iso-avatar" style="width:1.5rem;height:1.5rem;font:var(--micro);" aria-hidden="true">${escapeHtml((activeDepMem || '?').charAt(0).toUpperCase())}</span>
+                  <span class="truncate">${escapeHtml(activeDepMem)}</span>
+                </span>
+                ${icon('chevDown', 'icon-xs')}
+              </button>
             </div>
             <div class="field-group">
               <label class="field-label" for="admTxnAmt">${escapeHtml(t('amount'))}</label>
@@ -708,10 +723,14 @@ function renderAdminMemberEditTab() {
   return `
     <div class="iso-card stack">
       <div class="field-group">
-        <label class="field-label" for="adminEditMemberSelect">${escapeHtml(t('selectMember'))}</label>
-        <select id="adminEditMemberSelect" class="iso-field" data-change="edit-member-select">
-          ${state.members.map(m => `<option value="${escapeHtml(m.name)}" ${m.name === active.name ? 'selected' : ''}>${escapeHtml(m.name)}</option>`).join('')}
-        </select>
+        <label class="field-label">${escapeHtml(t('selectMember'))}</label>
+        <button type="button" class="iso-select-trigger iso-act" style="max-width:none;" data-action="open-adm-edit-member-picker">
+          <span class="row-inline" style="min-width:0;">
+            <span class="iso-avatar" style="width:1.5rem;height:1.5rem;font:var(--micro);" aria-hidden="true">${escapeHtml(active.name.charAt(0).toUpperCase())}</span>
+            <span class="truncate">${escapeHtml(active.name)}</span>
+          </span>
+          ${icon('chevDown', 'icon-xs')}
+        </button>
       </div>
 
       <form class="stack" data-form="edit-member">
@@ -760,12 +779,20 @@ function renderAdminMembersTab() {
       </div>`;
   };
 
+  const joinKey = selectedJoinMonth || state.activeMonth;
   return `
     <div class="admin-grid">
       <form class="iso-card stack" data-form="add-member">
         <h2 class="t-title-md" style="margin:0;">${escapeHtml(t('addMember'))}</h2>
         <div class="field-group"><label class="field-label" for="nm_name">${escapeHtml(t('memberName'))}</label><input id="nm_name" name="name" type="text" class="iso-field" required></div>
-        <div class="field-group"><label class="field-label" for="nm_join">${escapeHtml(t('joinMonth'))}</label><select id="nm_join" name="joinMonth" class="iso-field">${months.map(k => `<option value="${k}" ${k === state.activeMonth ? 'selected' : ''}>${escapeHtml(formatMonthLabel(k, state.lang))}</option>`).join('')}</select></div>
+        <div class="field-group">
+          <label class="field-label">${escapeHtml(t('joinMonth'))}</label>
+          <input type="hidden" name="joinMonth" value="${escapeHtml(joinKey)}">
+          <button type="button" class="iso-select-trigger iso-act" style="max-width:none;" data-action="open-adm-join-month-picker">
+            <span class="row-inline">${icon('calendar', 'icon-sm')}<span>${escapeHtml(formatMonthLabel(joinKey, state.lang))}</span></span>
+            ${icon('chevDown', 'icon-xs')}
+          </button>
+        </div>
         <div class="field-group"><label class="field-label" for="nm_rent">${escapeHtml(t('defaultRent'))}</label><input id="nm_rent" name="defaultRent" type="number" min="0" step="0.01" inputmode="decimal" class="iso-field" value="0"></div>
         <div class="field-group"><label class="field-label" for="nm_phone">${escapeHtml(t('phone'))}</label><input id="nm_phone" name="phone" type="tel" class="iso-field"></div>
         <button type="submit" class="iso-btn iso-btn--primary iso-act">${escapeHtml(t('addMember'))}</button>
@@ -793,19 +820,20 @@ function renderAdminMembersTab() {
 }
 
 function renderAdminNoticesTab() {
+  const nTypeLabels = { info: 'Info', warning: 'Warning', urgent: 'Urgent', success: 'Success' };
+  const activeType = nTypeLabels[selectedNoticeType] ? selectedNoticeType : 'info';
   return `
     <div class="admin-grid">
       <form class="iso-card stack" data-form="add-notice">
         <h2 class="t-title-md" style="margin:0;">${escapeHtml(t('addNotice'))}</h2>
         <div class="field-group"><label class="field-label" for="nt_text">${escapeHtml(t('noticeText'))}</label><textarea id="nt_text" name="text" class="iso-field" rows="3" required></textarea></div>
         <div class="field-group">
-          <label class="field-label" for="nt_type">${escapeHtml(t('noticeType'))}</label>
-          <select id="nt_type" name="type" class="iso-field">
-            <option value="info">Info</option>
-            <option value="warning">Warning</option>
-            <option value="urgent">Urgent</option>
-            <option value="success">Success</option>
-          </select>
+          <label class="field-label">${escapeHtml(t('noticeType'))}</label>
+          <input type="hidden" name="type" value="${escapeHtml(activeType)}">
+          <button type="button" class="iso-select-trigger iso-act" style="max-width:none;" data-action="open-adm-notice-type-picker">
+            <span class="row-inline">${dotPill(activeType === 'urgent' ? 'due' : activeType === 'warning' ? 'warn' : activeType === 'success' ? 'paid' : 'credit', nTypeLabels[activeType])}</span>
+            ${icon('chevDown', 'icon-xs')}
+          </button>
         </div>
         <button type="submit" class="iso-btn iso-btn--primary iso-act">${escapeHtml(t('addNotice'))}</button>
       </form>

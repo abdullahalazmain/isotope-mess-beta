@@ -26,7 +26,9 @@ import {
 } from './features.js';
 import {
   renderMainView, renderOnboardingScreen, setAdminTab,
-  setHighlightedMessMember, setSelectedEditMember, setTxnFilter, showToast, t,
+  setHighlightedMessMember, setSelectedDepositMember,
+  setSelectedEditMember, setSelectedJoinMonth, setSelectedNoticeType,
+  setTxnFilter, showToast, t,
 } from './ui.js';
 
 let pendingOnboardingId = '';
@@ -1476,9 +1478,98 @@ document.addEventListener('click', async (e) => {
       await commitSave(true);
     }, true);
   } else if (act === 'wheel-stage') {
-    wheelState.stage = el.getAttribute('data-stage');
+    const nextStage = el.getAttribute('data-stage');
+    if (nextStage !== 'history' && !state.isAdmin && !isLocalDevHost()) {
+      openAdminUnlockModal(false);
+      return;
+    }
+    if (nextStage !== 'history') state.isAdmin = true;
+    wheelState.stage = nextStage;
+    renderMainView();
+  } else if (act === 'wheel-unlock-admin') {
+    if (isLocalDevHost()) { state.isAdmin = true; wheelState.stage = 'setup'; renderMainView(); return; }
+    openAdminUnlockModal(false);
+  } else if (act === 'wheel-delete-group') {
+    if (!state.isAdmin && !isLocalDevHost()) { openAdminUnlockModal(false); return; }
+    const purpose = el.getAttribute('data-purpose');
+    openConfirmSheet(t('confirmActionTitle'), t('confirmDeleteMsg'), async () => {
+      state.wheelHistory = (state.wheelHistory || []).filter(h => (h.purpose || 'General') !== purpose);
+      await commitSave(true);
+    }, true);
+  } else if (act === 'open-adm-dep-member-picker') {
+    const members = state.members || [];
+    openSheet(`
+      <div class="modal-head">
+        <h2 class="t-title-lg" style="margin:0;">${escapeHtml(t('memberName'))}</h2>
+        <button type="button" class="iso-icon-btn iso-act" data-action="close-modal" aria-label="${escapeHtml(t('close'))}">${icon('x')}</button>
+      </div>
+      <div class="member-pick-list">
+        ${members.map(m => `
+          <button type="button" class="member-pick-btn iso-act" data-action="pick-adm-dep-member" data-name="${escapeHtml(m.name)}">
+            <div class="iso-avatar" aria-hidden="true">${escapeHtml(m.name.charAt(0).toUpperCase())}</div>
+            <span class="t-body" style="flex:1;">${escapeHtml(m.name)}</span>
+          </button>`).join('')}
+      </div>`);
+  } else if (act === 'pick-adm-dep-member') {
+    setSelectedDepositMember(el.getAttribute('data-name'));
+    closeSheet();
+    renderMainView();
+  } else if (act === 'open-adm-edit-member-picker') {
+    const members = state.members || [];
+    openSheet(`
+      <div class="modal-head">
+        <h2 class="t-title-lg" style="margin:0;">${escapeHtml(t('selectMember'))}</h2>
+        <button type="button" class="iso-icon-btn iso-act" data-action="close-modal" aria-label="${escapeHtml(t('close'))}">${icon('x')}</button>
+      </div>
+      <div class="member-pick-list">
+        ${members.map(m => `
+          <button type="button" class="member-pick-btn iso-act" data-action="pick-adm-edit-member" data-name="${escapeHtml(m.name)}">
+            <div class="iso-avatar" aria-hidden="true">${escapeHtml(m.name.charAt(0).toUpperCase())}</div>
+            <span class="t-body" style="flex:1;">${escapeHtml(m.name)}</span>
+          </button>`).join('')}
+      </div>`);
+  } else if (act === 'pick-adm-edit-member') {
+    setSelectedEditMember(el.getAttribute('data-name'));
+    closeSheet();
+    renderMainView();
+  } else if (act === 'open-adm-join-month-picker') {
+    const year = getYearFromKey(state.activeMonth);
+    const months = Array.from({ length: 12 }, (_, i) => `${year}-${String(i + 1).padStart(2, '0')}`);
+    openSheet(`
+      <div class="modal-head">
+        <h2 class="t-title-lg" style="margin:0;">${escapeHtml(t('joinMonth'))}</h2>
+        <button type="button" class="iso-icon-btn iso-act" data-action="close-modal" aria-label="${escapeHtml(t('close'))}">${icon('x')}</button>
+      </div>
+      <div class="member-pick-list">
+        ${months.map(k => `
+          <button type="button" class="member-pick-btn iso-act" data-action="pick-adm-join-month" data-month="${k}">
+            ${icon('calendar', 'icon-sm')}
+            <span class="t-body" style="flex:1;">${escapeHtml(formatMonthLabel(k, state.lang))}</span>
+          </button>`).join('')}
+      </div>`);
+  } else if (act === 'pick-adm-join-month') {
+    setSelectedJoinMonth(el.getAttribute('data-month'));
+    closeSheet();
+    renderMainView();
+  } else if (act === 'open-adm-notice-type-picker') {
+    const opts = [['info', 'Info'], ['warning', 'Warning'], ['urgent', 'Urgent'], ['success', 'Success']];
+    openSheet(`
+      <div class="modal-head">
+        <h2 class="t-title-lg" style="margin:0;">${escapeHtml(t('noticeType'))}</h2>
+        <button type="button" class="iso-icon-btn iso-act" data-action="close-modal" aria-label="${escapeHtml(t('close'))}">${icon('x')}</button>
+      </div>
+      <div class="member-pick-list">
+        ${opts.map(([k, lbl]) => `
+          <button type="button" class="member-pick-btn iso-act" data-action="pick-adm-notice-type" data-type="${k}">
+            <span class="t-body" style="flex:1;">${lbl}</span>
+          </button>`).join('')}
+      </div>`);
+  } else if (act === 'pick-adm-notice-type') {
+    setSelectedNoticeType(el.getAttribute('data-type'));
+    closeSheet();
     renderMainView();
   } else if (act === 'wheel-spin') {
+    if (!state.isAdmin && !isLocalDevHost()) { openAdminUnlockModal(false); return; }
     spinLuckyWheel((winner, idx) => openWinnerSheet(winner, idx));
   } else if (act === 'wheel-keep') {
     closeSheet();

@@ -52,11 +52,17 @@ export function resetWheelEntriesToMembers() {
   }));
 }
 
+const backToMoreBtn = () => `
+  <button type="button" class="iso-btn iso-btn--quiet iso-act" style="min-height:auto;padding:0;align-self:flex-start;text-decoration:none;" data-action="open-more">
+    ${icon('chevLeft', 'icon-sm')}<span>${escapeHtml(t('navMore'))}</span>
+  </button>`;
+
 // ---------- 1. PAYMENT METHODS VIEW ----------
 export function renderPaymentsView() {
   const list = state.paymentMethods || [];
   return `
     <section class="stack-section">
+      ${backToMoreBtn()}
       <div class="row-between">
         <div>
           <h1 class="t-title-lg" style="margin:0;">${escapeHtml(t('paymentMethods'))}</h1>
@@ -101,6 +107,7 @@ export function renderContactsView() {
   const list = state.contacts || [];
   return `
     <section class="stack-section">
+      ${backToMoreBtn()}
       <div class="row-between">
         <div>
           <h1 class="t-title-lg" style="margin:0;">${escapeHtml(t('contacts'))}</h1>
@@ -144,18 +151,26 @@ export function renderContactsView() {
     </section>`;
 }
 
-// ---------- 3. LUCKY WHEEL VIEW ----------
+// ---------- 3. LUCKY WHEEL VIEW (Admin-only spin/edit; public read-only winner history) ----------
 export function renderWheelView() {
   initWheelEntriesFromMembers();
+  const isAdm = Boolean(state.isAdmin);
+  // Non-admins default strictly to Previous Winners history view
+  if (!isAdm && wheelState.stage !== 'history') {
+    wheelState.stage = 'history';
+  }
 
   const navBar = `
+    ${backToMoreBtn()}
     <div class="row-between">
       <div>
         <h1 class="t-title-lg" style="margin:0;">${escapeHtml(t('luckyWheel'))}</h1>
         <div class="t-caption muted">${escapeHtml(t('luckyWheelSub'))}</div>
       </div>
       <div class="row-inline">
-        <button type="button" class="jump-pill iso-act" aria-pressed="${wheelState.stage === 'wheel'}" data-action="wheel-stage" data-stage="wheel">${escapeHtml(t('luckyWheel'))}</button>
+        ${isAdm
+          ? `<button type="button" class="jump-pill iso-act" aria-pressed="${wheelState.stage !== 'history'}" data-action="wheel-stage" data-stage="wheel">${escapeHtml(t('luckyWheel'))}</button>`
+          : `<button type="button" class="iso-btn iso-btn--secondary iso-act" style="min-height:2.25rem;padding:0 var(--space-3);font:var(--label);" data-action="wheel-unlock-admin">${icon('lock', 'icon-xs')}<span>${escapeHtml(t('adminUnlock'))}</span></button>`}
         <button type="button" class="jump-pill iso-act" aria-pressed="${wheelState.stage === 'history'}" data-action="wheel-stage" data-stage="history">${escapeHtml(t('winnerHistory'))}</button>
       </div>
     </div>`;
@@ -198,7 +213,10 @@ export function renderWheelView() {
               <div class="iso-card stack">
                 <div class="row-between">
                   <h2 class="t-title-md" style="margin:0;">${escapeHtml(purpose)}</h2>
-                  <span class="state-pill state-pill--neutral">${items.length}</span>
+                  <div class="row-inline">
+                    <span class="state-pill state-pill--neutral">${items.length}</span>
+                    ${isAdm ? `<button type="button" class="iso-icon-btn iso-act" style="width:2rem;height:2rem;color:var(--status-danger-fg);" data-action="wheel-delete-group" data-purpose="${escapeHtml(purpose)}" aria-label="${escapeHtml(t('delete'))}">${icon('trash', 'icon-xs')}</button>` : ''}
+                  </div>
                 </div>
                 <div class="list-group">
                   ${items.slice().reverse().map((it, idx) => `
@@ -293,7 +311,7 @@ export function drawLuckyWheel() {
     ctx.closePath();
     ctx.fillStyle = WHEEL_COLORS[idx % WHEEL_COLORS.length];
     ctx.fill();
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 2.5;
     ctx.strokeStyle = '#FFFFFF';
     ctx.stroke();
 
@@ -305,11 +323,18 @@ export function drawLuckyWheel() {
     ctx.fillStyle = '#FFFFFF';
     ctx.font = '600 18px "Plus Jakarta Sans", "Hind Siliguri", sans-serif';
     const label = entry.name.length > 14 ? entry.name.slice(0, 13) + '…' : entry.name;
-    ctx.fillText(label, r - 18, 6);
+    ctx.fillText(label, r - 20, 6);
     ctx.restore();
 
     start = end;
   });
+
+  // Crisp outer rim ring
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.lineWidth = 6;
+  ctx.strokeStyle = 'rgba(20, 31, 44, 0.14)';
+  ctx.stroke();
 }
 
 // Spin animation with exact pointer angle winner math (pointer is at 0 rad / right)
