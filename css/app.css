@@ -755,6 +755,10 @@ button.kpi-card { cursor: pointer; }
 .notice-item--warning { background: var(--status-warning-bg); color: var(--status-warning-fg); }
 .notice-item--success { background: var(--status-success-bg); color: var(--status-success-fg); }
 .notice-item--info { background: var(--status-info-bg); color: var(--status-info-fg); }
+.notice-item--objection { background: var(--cell-utility-soft); color: var(--cell-utility); border: 1px solid var(--cell-utility); }
+.notice-item--bazar { background: var(--cell-bazar-soft); color: var(--cell-bazar); border: 1px solid var(--cell-bazar); }
+.notice-item--meal { background: var(--cell-meals-soft); color: var(--cell-meals-line); border: 1px solid var(--cell-meals-line); }
+.notice-item--payment { background: var(--cell-rent-soft); color: var(--cell-rent); border: 1px solid var(--cell-rent); }
 
 /* ---------- Drawer & Modal ---------- */
 .drawer-backdrop {

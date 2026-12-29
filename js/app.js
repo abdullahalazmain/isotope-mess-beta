@@ -5,7 +5,8 @@
 
 import {
   BILL_KEYS, cellGlyph, DEFAULT_CUSTOM_ADJ_LABEL_BN, DEFAULT_YEAR,
-  EMPTY_BILL_STATUS, EMPTY_FIXED_COSTS, fmtMeals, fmtMoney, formatMonthLabel, icon,
+  EMPTY_BILL_STATUS, EMPTY_FIXED_COSTS, fmtMeals, fmtMoney, formatMonthLabel,
+  getNoticeTypeMeta, icon, NOTICE_TYPES,
 } from './config.js';
 import {
   loadCacheLocally, loadFromFirestore, loadPrefsLocally,
@@ -22,7 +23,8 @@ import {
   state, syncMembersForMonth,
 } from './store.js';
 import {
-  drawLuckyWheel, resetWheelEntriesToMembers, spinLuckyWheel, wheelState,
+  distributeEqualPercentages, drawLuckyWheel, rebalanceWheelPercentages,
+  resetWheelEntriesToMembers, spinLuckyWheel, wheelState,
 } from './features.js';
 import {
   renderMainView, renderOnboardingScreen, setAdminTab,
@@ -33,6 +35,7 @@ import {
 
 let pendingOnboardingId = '';
 let pendingConfirmFn = null;
+let pendingUnlockScope = 'admin';
 
 function openConfirmSheet(title, message, onConfirm, isDanger = false) {
   pendingConfirmFn = onConfirm;
@@ -291,11 +294,9 @@ function openNoticesSheet() {
   const body = list.length === 0
     ? `<div class="empty-state" style="padding:var(--space-6);">${icon('bell', 'icon-lg')}<div class="t-body muted">${escapeHtml(t('noNotices'))}</div></div>`
     : `<div class="stack">${list.map(n => {
-        const cls = n.type === 'urgent' ? 'notice-item--urgent'
-          : n.type === 'warning' ? 'notice-item--warning'
-          : n.type === 'success' ? 'notice-item--success'
-          : 'notice-item--info';
-        return `<div class="notice-item ${cls}">${icon('bell', 'icon-sm')}<div class="t-body-lg" style="flex:1;min-width:0;word-break:break-word;">${escapeHtml(n.text)}</div></div>`;
+        const nm = getNoticeTypeMeta(n.type);
+        const nl = state.lang === 'bn' ? nm.bn : nm.en;
+        return `<div class="notice-item ${nm.cls}">${icon('bell', 'icon-sm')}<div style="flex:1;min-width:0;"><div class="t-caption" style="font-weight:var(--weight-bold);margin-bottom:2px;">${escapeHtml(nl)}</div><div class="t-body-lg" style="word-break:break-word;">${escapeHtml(n.text)}</div></div></div>`;
       }).join('')}</div>`;
   openSheet(`
     <div class="modal-head">
@@ -310,7 +311,8 @@ function openMemberPicker() {
   renderOnboardingScreen(true, pendingOnboardingId);
 }
 
-function openAdminUnlockModal(showChange = false) {
+function openAdminUnlockModal(showChange = false, scope = 'admin') {
+  pendingUnlockScope = scope || 'admin';
   const needsSetup = !state.adminPasswordHash && !state.legacyPassword;
   if (needsSetup) {
     openSheet(`
@@ -1158,9 +1160,17 @@ document.addEventListener('submit', async (e) => {
   } else if (kind === 'admin-unlock') {
     const ok = await verifyPassword(fd.get('password'), state.adminPasswordHash, state.legacyPassword);
     if (!ok) { showToast(t('wrongPassword'), 'error'); return; }
-    state.isAdmin = true;
+    const scope = pendingUnlockScope || 'admin';
+    pendingUnlockScope = 'admin';
+    if (!state.unlocked) state.unlocked = { admin: false, payments: false, contacts: false, wheel: false };
+    state.unlocked[scope] = true;
     closeSheet();
-    state.activeTab = 'admin';
+    if (scope === 'admin') {
+      state.isAdmin = true;
+      state.activeTab = 'admin';
+    } else if (scope === 'wheel') {
+      wheelState.stage = 'setup';
+    }
     renderMainView();
   } else if (kind === 'quick-bills') {
     const nextStatus = {};
@@ -1452,8 +1462,9 @@ document.addEventListener('click', async (e) => {
     try { await navigator.clipboard.writeText(txt); showToast(t('copiedOk'), 'success'); }
     catch { showToast(txt, 'info'); }
   } else if (act === 'feature-edit-pay') {
-    if (!state.isAdmin && !isLocalDevHost()) { openAdminUnlockModal(false); return; }
-    state.isAdmin = true;
+    if (!state.isAdmin && !state.unlocked?.payments && !isLocalDevHost()) { openAdminUnlockModal(false, 'payments'); return; }
+    if (!state.unlocked) state.unlocked = { admin: false, payments: false, contacts: false, wheel: false };
+    state.unlocked.payments = true;
     openPaymentMethodSheet(null);
   } else if (act === 'edit-pay-item') {
     const found = (state.paymentMethods || []).find(x => String(x.id) === el.getAttribute('data-id'));
@@ -1465,8 +1476,9 @@ document.addEventListener('click', async (e) => {
       await commitSave(true);
     }, true);
   } else if (act === 'feature-edit-contact') {
-    if (!state.isAdmin && !isLocalDevHost()) { openAdminUnlockModal(false); return; }
-    state.isAdmin = true;
+    if (!state.isAdmin && !state.unlocked?.contacts && !isLocalDevHost()) { openAdminUnlockModal(false, 'contacts'); return; }
+    if (!state.unlocked) state.unlocked = { admin: false, payments: false, contacts: false, wheel: false };
+    state.unlocked.contacts = true;
     openContactSheet(null);
   } else if (act === 'edit-contact-item') {
     const found = (state.contacts || []).find(x => String(x.id) === el.getAttribute('data-id'));
@@ -1479,18 +1491,27 @@ document.addEventListener('click', async (e) => {
     }, true);
   } else if (act === 'wheel-stage') {
     const nextStage = el.getAttribute('data-stage');
-    if (nextStage !== 'history' && !state.isAdmin && !isLocalDevHost()) {
-      openAdminUnlockModal(false);
+    if (nextStage !== 'history' && !state.isAdmin && !state.unlocked?.wheel && !isLocalDevHost()) {
+      openAdminUnlockModal(false, 'wheel');
       return;
     }
-    if (nextStage !== 'history') state.isAdmin = true;
+    if (nextStage !== 'history') {
+      if (!state.unlocked) state.unlocked = { admin: false, payments: false, contacts: false, wheel: false };
+      state.unlocked.wheel = true;
+    }
     wheelState.stage = nextStage;
     renderMainView();
   } else if (act === 'wheel-unlock-admin') {
-    if (isLocalDevHost()) { state.isAdmin = true; wheelState.stage = 'setup'; renderMainView(); return; }
-    openAdminUnlockModal(false);
+    if (isLocalDevHost()) {
+      if (!state.unlocked) state.unlocked = { admin: false, payments: false, contacts: false, wheel: false };
+      state.unlocked.wheel = true;
+      wheelState.stage = 'setup';
+      renderMainView();
+      return;
+    }
+    openAdminUnlockModal(false, 'wheel');
   } else if (act === 'wheel-delete-group') {
-    if (!state.isAdmin && !isLocalDevHost()) { openAdminUnlockModal(false); return; }
+    if (!state.isAdmin && !state.unlocked?.wheel && !isLocalDevHost()) { openAdminUnlockModal(false, 'wheel'); return; }
     const purpose = el.getAttribute('data-purpose');
     openConfirmSheet(t('confirmActionTitle'), t('confirmDeleteMsg'), async () => {
       state.wheelHistory = (state.wheelHistory || []).filter(h => (h.purpose || 'General') !== purpose);
@@ -1552,16 +1573,15 @@ document.addEventListener('click', async (e) => {
     closeSheet();
     renderMainView();
   } else if (act === 'open-adm-notice-type-picker') {
-    const opts = [['info', 'Info'], ['warning', 'Warning'], ['urgent', 'Urgent'], ['success', 'Success']];
     openSheet(`
       <div class="modal-head">
         <h2 class="t-title-lg" style="margin:0;">${escapeHtml(t('noticeType'))}</h2>
         <button type="button" class="iso-icon-btn iso-act" data-action="close-modal" aria-label="${escapeHtml(t('close'))}">${icon('x')}</button>
       </div>
       <div class="member-pick-list">
-        ${opts.map(([k, lbl]) => `
-          <button type="button" class="member-pick-btn iso-act" data-action="pick-adm-notice-type" data-type="${k}">
-            <span class="t-body" style="flex:1;">${lbl}</span>
+        ${NOTICE_TYPES.map(nt => `
+          <button type="button" class="member-pick-btn iso-act" data-action="pick-adm-notice-type" data-type="${nt.key}">
+            <span class="notice-item ${nt.cls}" style="padding:3px 10px;border-radius:var(--radius-pill);font:var(--micro);">${escapeHtml(state.lang === 'bn' ? nt.bn : nt.en)}</span>
           </button>`).join('')}
       </div>`);
   } else if (act === 'pick-adm-notice-type') {
@@ -1575,7 +1595,10 @@ document.addEventListener('click', async (e) => {
     closeSheet();
   } else if (act === 'wheel-remove-winner') {
     const idx = parseInt(el.getAttribute('data-idx'), 10);
-    if (Number.isFinite(idx)) wheelState.entries.splice(idx, 1);
+    if (Number.isFinite(idx)) {
+      wheelState.entries.splice(idx, 1);
+      distributeEqualPercentages();
+    }
     closeSheet();
     renderMainView();
   } else if (act === 'wheel-shuffle') {
@@ -1593,24 +1616,23 @@ document.addEventListener('click', async (e) => {
   } else if (act === 'wheel-dup-entry') {
     const found = wheelState.entries.find(x => x.id === el.getAttribute('data-id'));
     if (found) {
-      wheelState.entries.push({ id: `we-${Date.now()}-${Math.random().toString(36).slice(2,5)}`, name: found.name, weight: found.weight });
+      wheelState.entries.push({ id: `we-${Date.now()}-${Math.random().toString(36).slice(2,5)}`, name: found.name, pct: 0, locked: false });
+      distributeEqualPercentages();
       renderMainView();
     }
   } else if (act === 'wheel-del-entry') {
     const id = el.getAttribute('data-id');
     wheelState.entries = wheelState.entries.filter(x => x.id !== id);
+    distributeEqualPercentages();
     renderMainView();
   }
 });
 
 document.addEventListener('change', (e) => {
-  const id = e.target.getAttribute('data-wheel-weight');
+  const id = e.target.getAttribute('data-wheel-pct');
   if (!id) return;
-  const entry = wheelState.entries.find(x => x.id === id);
-  if (entry) {
-    entry.weight = Math.max(0.1, Number(e.target.value) || 1);
-    drawLuckyWheel();
-  }
+  rebalanceWheelPercentages(id, Number(e.target.value));
+  renderMainView();
 });
 
 document.addEventListener('submit', async (e) => {
@@ -1663,7 +1685,8 @@ document.addEventListener('submit', async (e) => {
   } else if (kind === 'wheel-add-entry') {
     const name = sanitizeText(fd.get('name'), 60);
     if (!name) return;
-    wheelState.entries.push({ id: `we-${Date.now()}`, name, weight: 1 });
+    wheelState.entries.push({ id: `we-${Date.now()}`, name, pct: 0, locked: false });
+    distributeEqualPercentages();
     form.reset();
     renderMainView();
   }

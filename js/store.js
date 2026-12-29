@@ -16,6 +16,7 @@ export const state = {
   activeMonth: DEFAULT_MONTH_KEY,
   currentUserId: null,     // selected member id/name stored locally
   isAdmin: false,
+  unlocked: { admin: false, payments: false, contacts: false, wheel: false },
   developerMode: false,
   adminPasswordHash: null,
   legacyPassword: null,

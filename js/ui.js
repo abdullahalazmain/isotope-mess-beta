@@ -5,7 +5,7 @@
 // ============================================================
 
 import {
-  BILL_KEYS, cellGlyph, fmtMeals, fmtMoney, formatMonthLabel, I18N, icon,
+  BILL_KEYS, cellGlyph, fmtMeals, fmtMoney, formatMonthLabel, getNoticeTypeMeta, I18N, icon,
 } from './config.js';
 import { escapeHtml, isLocalDevHost, normalizeName } from './security.js';
 import {
@@ -820,8 +820,8 @@ function renderAdminMembersTab() {
 }
 
 function renderAdminNoticesTab() {
-  const nTypeLabels = { info: 'Info', warning: 'Warning', urgent: 'Urgent', success: 'Success' };
-  const activeType = nTypeLabels[selectedNoticeType] ? selectedNoticeType : 'info';
+  const meta = getNoticeTypeMeta(selectedNoticeType);
+  const label = state.lang === 'bn' ? meta.bn : meta.en;
   return `
     <div class="admin-grid">
       <form class="iso-card stack" data-form="add-notice">
@@ -829,9 +829,9 @@ function renderAdminNoticesTab() {
         <div class="field-group"><label class="field-label" for="nt_text">${escapeHtml(t('noticeText'))}</label><textarea id="nt_text" name="text" class="iso-field" rows="3" required></textarea></div>
         <div class="field-group">
           <label class="field-label">${escapeHtml(t('noticeType'))}</label>
-          <input type="hidden" name="type" value="${escapeHtml(activeType)}">
+          <input type="hidden" name="type" value="${escapeHtml(meta.key)}">
           <button type="button" class="iso-select-trigger iso-act" style="max-width:none;" data-action="open-adm-notice-type-picker">
-            <span class="row-inline">${dotPill(activeType === 'urgent' ? 'due' : activeType === 'warning' ? 'warn' : activeType === 'success' ? 'paid' : 'credit', nTypeLabels[activeType])}</span>
+            <span class="row-inline">${dotPill(meta.pill, label)}</span>
             ${icon('chevDown', 'icon-xs')}
           </button>
         </div>
@@ -846,12 +846,13 @@ function renderAdminNoticesTab() {
         ${state.notices.length === 0 ? `<div class="muted t-body">${escapeHtml(t('noNotices'))}</div>` : `
           <div class="stack-tight">
             ${state.notices.map(n => {
-              const kind = n.type === 'urgent' ? 'due' : n.type === 'warning' ? 'warn' : n.type === 'success' ? 'paid' : 'credit';
+              const nm = getNoticeTypeMeta(n.type);
+              const nl = state.lang === 'bn' ? nm.bn : nm.en;
               return `
-                <div class="notice-admin-card">
+                <div class="notice-admin-card ${nm.cls}">
                   <div style="flex:1;min-width:0;">
                     <div class="t-body" style="word-break:break-word;">${escapeHtml(n.text)}</div>
-                    <div style="margin-top:6px;">${dotPill(kind, n.type || 'info')}</div>
+                    <div style="margin-top:6px;">${dotPill(nm.pill, nl)}</div>
                   </div>
                   <button type="button" class="iso-icon-btn iso-act" style="width:2.25rem;height:2.25rem;color:var(--status-danger-fg);" data-action="delete-notice" data-id="${escapeHtml(n.id)}" aria-label="${escapeHtml(t('delete'))}">${icon('trash', 'icon-sm')}</button>
                 </div>`;
