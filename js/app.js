@@ -23,8 +23,8 @@ import {
   state, syncMembersForMonth,
 } from './store.js';
 import {
-  drawLuckyWheel, resetWheelEntriesToMembers, setWheelEntryRatio,
-  spinLuckyWheel, toggleContactExpand, wheelState,
+  drawLuckyWheel, resetWheelEntriesToMembers, resetWheelRatios,
+  setWheelEntryRatio, spinLuckyWheel, toggleContactExpand, wheelState,
 } from './features.js';
 import {
   renderMainView, renderOnboardingScreen, setAdminTab,
@@ -1632,6 +1632,19 @@ document.addEventListener('click', async (e) => {
   } else if (act === 'wheel-reset-entries') {
     resetWheelEntriesToMembers();
     renderMainView();
+  } else if (act === 'wheel-reset-ratio') {
+    resetWheelRatios();
+    renderMainView();
+  } else if (act === 'trigger-pwa-install') {
+    const promptEvt = window.__deferredInstallPrompt;
+    if (!promptEvt) return;
+    promptEvt.prompt();
+    const choice = await promptEvt.userChoice.catch(() => null);
+    if (choice?.outcome === 'accepted') {
+      window.__deferredInstallPrompt = null;
+      showToast(t('savedOk'), 'success');
+    }
+    renderMainView();
   } else if (act === 'wheel-dup-entry') {
     const found = wheelState.entries.find(x => x.id === el.getAttribute('data-id'));
     if (found) {
@@ -1744,6 +1757,17 @@ window.addEventListener('online', async () => {
 
 window.addEventListener('offline', () => {
   showToast(t('offlineMsg'), 'info');
+});
+
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  window.__deferredInstallPrompt = e;
+  if (state.activeTab === 'install') renderMainView();
+});
+
+window.addEventListener('appinstalled', () => {
+  window.__deferredInstallPrompt = null;
+  if (state.activeTab === 'install') renderMainView();
 });
 
 document.addEventListener('DOMContentLoaded', init);

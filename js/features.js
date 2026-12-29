@@ -46,6 +46,15 @@ export function setWheelEntryRatio(id, nextRatio) {
   entry.ratio = Math.max(1, Math.min(20, Math.round(Number(nextRatio) || 1)));
 }
 
+export function resetWheelRatios() {
+  wheelState.entries.forEach(e => { e.ratio = 1; });
+}
+
+export function isAppInstalled() {
+  if (typeof window === 'undefined') return false;
+  return window.matchMedia?.('(display-mode: standalone)').matches || window.navigator?.standalone === true;
+}
+
 export function initWheelEntriesFromMembers() {
   if (wheelState.entries.length > 0) return;
   resetWheelEntriesToMembers();
@@ -191,12 +200,22 @@ const INSTALL_STEPS = [
 ];
 
 export function renderInstallView() {
+  const installed = isAppInstalled();
+  const canPrompt = Boolean(typeof window !== 'undefined' && window.__deferredInstallPrompt);
   return `
     <section class="stack-section">
       ${backToMoreBtn()}
       <div>
         <h1 class="t-title-lg" style="margin:0;">${escapeHtml(t('installApp'))}</h1>
         <div class="t-caption muted">${escapeHtml(t('installAppSub'))}</div>
+      </div>
+
+      <div class="iso-card stack">
+        ${installed
+          ? `<div class="row-inline" style="color:var(--status-success-fg);">${icon('check', 'icon-sm')}<span class="t-body" style="font-weight:var(--weight-semibold);">${escapeHtml(t('installInstalledMsg'))}</span></div>`
+          : canPrompt
+            ? `<button type="button" class="iso-btn iso-btn--primary iso-act" style="width:100%;" data-action="trigger-pwa-install">${icon('download', 'icon-sm')}<span>${escapeHtml(t('installNowBtn'))}</span></button>`
+            : `<div class="t-caption secondary">${escapeHtml(t('installFallbackHint'))}</div>`}
       </div>
 
       <div class="install-steps-grid">
@@ -314,6 +333,9 @@ export function renderWheelView() {
           <div class="row-inline" style="flex-wrap:wrap;justify-content:center;">
             <button type="button" class="iso-btn iso-btn--secondary iso-act" style="min-height:2.25rem;padding:0 var(--space-3);font:var(--label);" data-action="wheel-shuffle">${escapeHtml(t('shuffleBtn'))}</button>
             <button type="button" class="iso-btn ${wheelState.showRatio ? 'iso-btn--primary' : 'iso-btn--secondary'} iso-act" style="min-height:2.25rem;padding:0 var(--space-3);font:var(--label);" data-action="wheel-toggle-ratio">${escapeHtml(t('advancedWeights'))}</button>
+            ${wheelState.showRatio
+              ? `<button type="button" class="iso-btn iso-btn--secondary iso-act" style="min-height:2.25rem;padding:0 var(--space-3);font:var(--label);" data-action="wheel-reset-ratio">${escapeHtml(t('resetRatioBtn'))}</button>`
+              : ''}
             <button type="button" class="iso-btn iso-btn--secondary iso-act" style="min-height:2.25rem;padding:0 var(--space-3);font:var(--label);" data-action="wheel-reset-entries" title="Reset">↺</button>
           </div>
         </div>
