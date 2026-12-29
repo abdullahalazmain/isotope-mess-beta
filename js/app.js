@@ -23,8 +23,8 @@ import {
   state, syncMembersForMonth,
 } from './store.js';
 import {
-  distributeEqualPercentages, drawLuckyWheel, rebalanceWheelPercentages,
-  resetWheelEntriesToMembers, spinLuckyWheel, wheelState,
+  drawLuckyWheel, resetWheelEntriesToMembers, setWheelEntryRatio,
+  spinLuckyWheel, toggleContactExpand, wheelState,
 } from './features.js';
 import {
   renderMainView, renderOnboardingScreen, setAdminTab,
@@ -214,6 +214,15 @@ function openMoreDrawer() {
             <div>
               <div class="row-title">${escapeHtml(t('luckyWheel'))}</div>
               <div class="row-sub">${escapeHtml(t('luckyWheelSub'))}</div>
+            </div>
+            ${icon('chevRight', 'icon-sm')}
+          </button>
+
+          <button type="button" class="iso-row iso-act" style="width:100%;border:0;text-align:left;cursor:pointer;" data-action="open-feature" data-tab="install">
+            ${icon('download')}
+            <div>
+              <div class="row-title">${escapeHtml(t('installApp'))}</div>
+              <div class="row-sub">${escapeHtml(t('installAppSub'))}</div>
             </div>
             ${icon('chevRight', 'icon-sm')}
           </button>
@@ -1597,7 +1606,6 @@ document.addEventListener('click', async (e) => {
     const idx = parseInt(el.getAttribute('data-idx'), 10);
     if (Number.isFinite(idx)) {
       wheelState.entries.splice(idx, 1);
-      distributeEqualPercentages();
     }
     closeSheet();
     renderMainView();
@@ -1607,8 +1615,19 @@ document.addEventListener('click', async (e) => {
       [wheelState.entries[i], wheelState.entries[j]] = [wheelState.entries[j], wheelState.entries[i]];
     }
     renderMainView();
-  } else if (act === 'wheel-toggle-weights') {
-    wheelState.showWeights = !wheelState.showWeights;
+  } else if (act === 'wheel-toggle-ratio') {
+    wheelState.showRatio = !wheelState.showRatio;
+    renderMainView();
+  } else if (act === 'wheel-ratio-step') {
+    const id = el.getAttribute('data-id');
+    const delta = parseInt(el.getAttribute('data-delta'), 10) || 0;
+    const entry = wheelState.entries.find(x => x.id === id);
+    if (entry) {
+      setWheelEntryRatio(id, (Number(entry.ratio) || 1) + delta);
+      renderMainView();
+    }
+  } else if (act === 'toggle-contact-phones') {
+    toggleContactExpand(el.getAttribute('data-id'));
     renderMainView();
   } else if (act === 'wheel-reset-entries') {
     resetWheelEntriesToMembers();
@@ -1616,23 +1635,14 @@ document.addEventListener('click', async (e) => {
   } else if (act === 'wheel-dup-entry') {
     const found = wheelState.entries.find(x => x.id === el.getAttribute('data-id'));
     if (found) {
-      wheelState.entries.push({ id: `we-${Date.now()}-${Math.random().toString(36).slice(2,5)}`, name: found.name, pct: 0, locked: false });
-      distributeEqualPercentages();
+      wheelState.entries.push({ id: `we-${Date.now()}-${Math.random().toString(36).slice(2,5)}`, name: found.name, ratio: found.ratio || 1 });
       renderMainView();
     }
   } else if (act === 'wheel-del-entry') {
     const id = el.getAttribute('data-id');
     wheelState.entries = wheelState.entries.filter(x => x.id !== id);
-    distributeEqualPercentages();
     renderMainView();
   }
-});
-
-document.addEventListener('change', (e) => {
-  const id = e.target.getAttribute('data-wheel-pct');
-  if (!id) return;
-  rebalanceWheelPercentages(id, Number(e.target.value));
-  renderMainView();
 });
 
 document.addEventListener('submit', async (e) => {
@@ -1685,8 +1695,7 @@ document.addEventListener('submit', async (e) => {
   } else if (kind === 'wheel-add-entry') {
     const name = sanitizeText(fd.get('name'), 60);
     if (!name) return;
-    wheelState.entries.push({ id: `we-${Date.now()}`, name, pct: 0, locked: false });
-    distributeEqualPercentages();
+    wheelState.entries.push({ id: `we-${Date.now()}`, name, ratio: 1 });
     form.reset();
     renderMainView();
   }

@@ -557,28 +557,126 @@ button.kpi-card { cursor: pointer; }
   display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-3);
 }
 
-/* ---------- Payment Method & Contact Cards ---------- */
-.info-card-grid {
-  display: grid; gap: var(--gap-card);
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+/* ---------- Compact Payment Methods & Contacts Lists ---------- */
+.compact-list {
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-surface);
+  border: var(--line-edge);
+  border-radius: var(--radius-card);
+  overflow: clip;
 }
-.pay-card, .contact-card {
-  padding: var(--space-4);
-  display: flex; flex-direction: column; gap: var(--space-3);
+.compact-item {
+  padding: var(--space-3) var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  border-bottom: var(--line-divider);
 }
-.pay-number-box, .contact-phone-row {
-  display: flex; align-items: center; justify-content: space-between;
-  gap: var(--space-2); padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-control); background: var(--bg-surface-subtle);
+.compact-item:last-child { border-bottom: 0; }
+.compact-item-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-width: 0;
 }
-.pay-number { font: var(--title-md); font-weight: var(--weight-bold); letter-spacing: 0.02em; word-break: break-all; }
+.compact-item-meta {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.compact-num-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: 6px var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface-subtle);
+}
+.compact-num-text {
+  font: var(--amount);
+  font-weight: var(--weight-bold);
+  letter-spacing: 0.01em;
+  word-break: break-all;
+}
+.compact-extra-phones {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 2px;
+}
 .mini-action-btn {
-  min-height: 2rem; padding: 0 var(--space-2);
+  min-height: 1.85rem; padding: 0 var(--space-2);
   border-radius: var(--radius-sm); border: var(--line-edge);
   background: var(--bg-surface); color: var(--text-primary);
   font: var(--caption); font-weight: var(--weight-semibold);
   cursor: pointer; display: inline-flex; align-items: center; gap: 4px;
   text-decoration: none; white-space: nowrap; flex: none;
+}
+
+/* ---------- Install App Step-by-Step Guide ---------- */
+.install-steps-grid {
+  display: grid;
+  gap: var(--gap-card);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+}
+.install-step-card {
+  padding: var(--space-3);
+  border-radius: var(--radius-card);
+  border: var(--line-edge);
+  background: var(--bg-surface);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.install-step-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.install-step-num {
+  width: 1.75rem; height: 1.75rem;
+  border-radius: var(--radius-pill);
+  background: var(--brand-primary);
+  color: var(--text-inverse);
+  display: grid; place-items: center;
+  font: var(--caption); font-weight: var(--weight-bold);
+  flex: none;
+}
+.install-step-img {
+  width: 100%;
+  border-radius: var(--radius-control);
+  border: var(--line-edge);
+  display: block;
+  object-fit: cover;
+  background: var(--bg-surface-subtle);
+}
+
+/* ---------- Ratio Stepper (Lucky Wheel) ---------- */
+.ratio-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  background: var(--bg-surface);
+  border: var(--line-edge);
+  border-radius: var(--radius-sm);
+  padding: 2px;
+}
+.ratio-btn {
+  width: 1.65rem; height: 1.65rem;
+  border: 0; border-radius: 4px;
+  background: transparent; color: var(--text-primary);
+  font: var(--label); font-weight: var(--weight-bold);
+  cursor: pointer; display: grid; place-items: center;
+}
+.ratio-btn:hover { background: var(--bg-surface-subtle); }
+.ratio-val {
+  min-width: 1.5rem; text-align: center;
+  font: var(--caption); font-weight: var(--weight-bold);
 }
 
 /* ---------- Lucky Wheel (wheelofnames.com style) ---------- */

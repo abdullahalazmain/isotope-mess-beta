@@ -9,7 +9,7 @@ import {
 } from './config.js';
 import { escapeHtml, isLocalDevHost, normalizeName } from './security.js';
 import {
-  drawLuckyWheel, renderContactsView, renderPaymentsView, renderWheelView,
+  drawLuckyWheel, renderContactsView, renderInstallView, renderPaymentsView, renderWheelView,
 } from './features.js';
 import {
   computeMonthMetrics, getSelectedMember, getYearFromKey, isMemberActiveInMonth, state,
@@ -55,7 +55,7 @@ export function renderChrome() {
   // Nav active states & labels
   document.querySelectorAll('[data-nav]').forEach(btn => {
     const target = btn.getAttribute('data-nav');
-    const isActive = (target === state.activeTab) || (target === 'more' && ['admin', 'payments', 'contacts', 'wheel'].includes(state.activeTab));
+    const isActive = (target === state.activeTab) || (target === 'more' && ['admin', 'payments', 'contacts', 'wheel', 'install'].includes(state.activeTab));
     if (isActive) btn.setAttribute('aria-current', 'page');
     else btn.removeAttribute('aria-current');
   });
@@ -141,6 +141,7 @@ export function renderMainView() {
   else if (state.activeTab === 'payments') body = renderPaymentsView();
   else if (state.activeTab === 'contacts') body = renderContactsView();
   else if (state.activeTab === 'wheel') body = renderWheelView();
+  else if (state.activeTab === 'install') body = renderInstallView();
   else if (state.activeTab === 'admin') body = state.isAdmin ? renderAdminView() : renderMessView();
 
   root.innerHTML = integrityBanner + devBanner + body;

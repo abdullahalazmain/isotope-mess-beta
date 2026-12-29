@@ -1,7 +1,7 @@
 // ============================================================
-//  ISOTOPE MESS v4.9 — js/features.js
-//  Payment Methods, Important Contacts, & Lucky Wheel
-//  with scoped unlocks, auto-balancing % math, and setup-first UX.
+//  ISOTOPE MESS v5.0 — js/features.js
+//  Compact Payment Methods, Collapsible Important Contacts,
+//  Step-by-Step Install App Guide, & Ratio-based Lucky Wheel.
 // ============================================================
 
 import { icon, I18N } from './config.js';
@@ -16,12 +16,18 @@ export const WHEEL_COLORS = [
   '#B32228', '#3D444E',
 ];
 
+const expandedContacts = new Set();
+export function toggleContactExpand(id) {
+  if (expandedContacts.has(id)) expandedContacts.delete(id);
+  else expandedContacts.add(id);
+}
+
 export const wheelState = {
   stage: 'setup',        // 'setup' | 'wheel' | 'history'
   purpose: '',
   durationSec: 5,
-  showWeights: false,
-  entries: [],           // [{ id, name, pct, locked }]
+  showRatio: false,
+  entries: [],           // [{ id, name, ratio }]
   angle: 0,
   spinning: false,
   lastWinnerIndex: -1,
@@ -29,54 +35,15 @@ export const wheelState = {
 
 const canEdit = (scope) => Boolean(state.isAdmin || state.unlocked?.[scope]);
 
-export function distributeEqualPercentages() {
-  const n = wheelState.entries.length;
-  if (n === 0) return;
-  const base = Math.floor((1000 / n)) / 10;
-  let used = 0;
-  wheelState.entries.forEach((e, i) => {
-    e.locked = false;
-    if (i === n - 1) {
-      e.pct = Math.max(0, Math.round((100 - used) * 10) / 10);
-    } else {
-      e.pct = base;
-      used += base;
-    }
-  });
+export function getEntrySharePct(entry) {
+  const total = wheelState.entries.reduce((s, e) => s + Math.max(1, Number(e.ratio || 1)), 0) || 1;
+  return Math.round((Math.max(1, Number(entry.ratio || 1)) / total) * 100);
 }
 
-// Smart lock-aware rebalancing: locked entries keep exact manual %,
-// remaining % splits evenly across all unlocked entries (sums to 100%).
-export function rebalanceWheelPercentages(editedId, newPct) {
-  const entries = wheelState.entries;
-  const target = entries.find(e => e.id === editedId);
-  if (!target) return;
-
-  const othersLockedSum = entries
-    .filter(e => e.id !== editedId && e.locked)
-    .reduce((s, e) => s + Number(e.pct || 0), 0);
-
-  const maxAllowed = Math.max(0, Math.round((100 - othersLockedSum) * 10) / 10);
-  const clamped = Math.max(0, Math.min(maxAllowed, Math.round((Number(newPct) || 0) * 10) / 10));
-  target.pct = clamped;
-  target.locked = true;
-
-  const unlocked = entries.filter(e => !e.locked);
-  const lockedSum = entries.filter(e => e.locked).reduce((s, e) => s + Number(e.pct || 0), 0);
-  const remaining = Math.max(0, Math.round((100 - lockedSum) * 10) / 10);
-
-  if (unlocked.length > 0) {
-    const share = Math.floor((remaining * 10) / unlocked.length) / 10;
-    let used = 0;
-    unlocked.forEach((e, i) => {
-      if (i === unlocked.length - 1) {
-        e.pct = Math.max(0, Math.round((remaining - used) * 10) / 10);
-      } else {
-        e.pct = share;
-        used += share;
-      }
-    });
-  }
+export function setWheelEntryRatio(id, nextRatio) {
+  const entry = wheelState.entries.find(e => e.id === id);
+  if (!entry) return;
+  entry.ratio = Math.max(1, Math.min(20, Math.round(Number(nextRatio) || 1)));
 }
 
 export function initWheelEntriesFromMembers() {
@@ -91,10 +58,8 @@ export function resetWheelEntriesToMembers() {
   wheelState.entries = active.map((m, i) => ({
     id: `we-${i}-${Date.now()}`,
     name: m.name,
-    pct: 0,
-    locked: false,
+    ratio: 1,
   }));
-  distributeEqualPercentages();
 }
 
 const backToMoreBtn = () => `
@@ -102,7 +67,7 @@ const backToMoreBtn = () => `
     ${icon('chevLeft', 'icon-sm')}<span>${escapeHtml(t('navMore'))}</span>
   </button>`;
 
-// ---------- 1. PAYMENT METHODS VIEW ----------
+// ---------- 1. COMPACT PAYMENT METHODS VIEW ----------
 export function renderPaymentsView() {
   const list = state.paymentMethods || [];
   const editable = canEdit('payments');
@@ -114,41 +79,41 @@ export function renderPaymentsView() {
           <h1 class="t-title-lg" style="margin:0;">${escapeHtml(t('paymentMethods'))}</h1>
           <div class="t-caption muted">${escapeHtml(t('paymentMethodsSub'))}</div>
         </div>
-        <button type="button" class="iso-btn iso-btn--secondary iso-act" data-action="feature-edit-pay">
-          ${icon(editable ? 'plus' : 'lock', 'icon-sm')}
+        <button type="button" class="iso-btn iso-btn--secondary iso-act" style="min-height:2.25rem;padding:0 var(--space-3);font:var(--label);" data-action="feature-edit-pay">
+          ${icon(editable ? 'plus' : 'lock', 'icon-xs')}
           <span>${escapeHtml(editable ? t('addPaymentMethod') : t('edit'))}</span>
         </button>
       </div>
 
       ${list.length === 0
         ? `<div class="iso-card empty-state">${icon('receipt', 'icon-lg')}<div class="t-body muted">${escapeHtml(t('noPaymentMethods'))}</div></div>`
-        : `<div class="info-card-grid">${list.map(pm => {
+        : `<div class="compact-list">${list.map(pm => {
             const isBank = String(pm.type || '').toLowerCase().includes('bank') || String(pm.provider || '').toLowerCase().includes('bank');
             return `
-              <article class="iso-card pay-card">
-                <div class="row-between">
-                  <div>
-                    <div class="t-title-md">${escapeHtml(pm.provider || 'bKash')}</div>
-                    <div class="t-caption muted">${escapeHtml(pm.type || (isBank ? 'Bank' : 'Personal'))}</div>
+              <div class="compact-item">
+                <div class="compact-item-top">
+                  <div class="compact-item-meta">
+                    <span class="t-body" style="font-weight:var(--weight-bold);">${escapeHtml(pm.provider || 'bKash')}</span>
+                    <span class="state-pill state-pill--neutral">${escapeHtml(pm.type || (isBank ? 'Bank' : 'Personal'))}</span>
+                    ${pm.accountName ? `<span class="t-caption muted truncate">${escapeHtml(pm.accountName)}</span>` : ''}
                   </div>
                   ${editable ? `
-                    <div class="row-inline" style="gap:0;">
-                      <button type="button" class="iso-icon-btn iso-act" style="width:2.25rem;height:2.25rem;" data-action="edit-pay-item" data-id="${escapeHtml(pm.id)}" aria-label="${escapeHtml(t('edit'))}">${icon('pencil', 'icon-xs')}</button>
-                      <button type="button" class="iso-icon-btn iso-act" style="width:2.25rem;height:2.25rem;color:var(--status-danger-fg);" data-action="delete-pay-item" data-id="${escapeHtml(pm.id)}" aria-label="${escapeHtml(t('delete'))}">${icon('trash', 'icon-xs')}</button>
+                    <div class="row-inline" style="gap:0;flex:none;">
+                      <button type="button" class="iso-icon-btn iso-act" style="width:2rem;height:2rem;" data-action="edit-pay-item" data-id="${escapeHtml(pm.id)}" aria-label="${escapeHtml(t('edit'))}">${icon('pencil', 'icon-xs')}</button>
+                      <button type="button" class="iso-icon-btn iso-act" style="width:2rem;height:2rem;color:var(--status-danger-fg);" data-action="delete-pay-item" data-id="${escapeHtml(pm.id)}" aria-label="${escapeHtml(t('delete'))}">${icon('trash', 'icon-xs')}</button>
                     </div>` : ''}
                 </div>
-                ${pm.accountName ? `<div class="t-label secondary">${escapeHtml(t('accountName'))}: <strong style="color:var(--text-primary);">${escapeHtml(pm.accountName)}</strong></div>` : ''}
                 ${pm.branch ? `<div class="t-caption muted">${escapeHtml(pm.branch)}</div>` : ''}
-                <div class="pay-number-box">
-                  <span class="pay-number num">${escapeHtml(pm.number || '')}</span>
-                  <button type="button" class="mini-action-btn iso-act" data-action="copy-text" data-text="${escapeHtml(pm.number || '')}">${escapeHtml(t('copyBtn'))}</button>
+                <div class="compact-num-row">
+                  <span class="compact-num-text num">${escapeHtml(pm.number || '')}</span>
+                  <button type="button" class="mini-action-btn iso-act" data-action="copy-text" data-text="${escapeHtml(pm.number || '')}">${icon('copy', 'icon-xs')}<span>${escapeHtml(t('copyBtn'))}</span></button>
                 </div>
-              </article>`;
+              </div>`;
           }).join('')}</div>`}
     </section>`;
 }
 
-// ---------- 2. IMPORTANT CONTACTS VIEW ----------
+// ---------- 2. COMPACT IMPORTANT CONTACTS VIEW (Primary + Expandable Extra Numbers) ----------
 export function renderContactsView() {
   const list = state.contacts || [];
   const editable = canEdit('contacts');
@@ -160,45 +125,95 @@ export function renderContactsView() {
           <h1 class="t-title-lg" style="margin:0;">${escapeHtml(t('contacts'))}</h1>
           <div class="t-caption muted">${escapeHtml(t('contactsSub'))}</div>
         </div>
-        <button type="button" class="iso-btn iso-btn--secondary iso-act" data-action="feature-edit-contact">
-          ${icon(editable ? 'plus' : 'lock', 'icon-sm')}
+        <button type="button" class="iso-btn iso-btn--secondary iso-act" style="min-height:2.25rem;padding:0 var(--space-3);font:var(--label);" data-action="feature-edit-contact">
+          ${icon(editable ? 'plus' : 'lock', 'icon-xs')}
           <span>${escapeHtml(editable ? t('addContact') : t('edit'))}</span>
         </button>
       </div>
 
       ${list.length === 0
         ? `<div class="iso-card empty-state">${icon('users', 'icon-lg')}<div class="t-body muted">${escapeHtml(t('noContacts'))}</div></div>`
-        : `<div class="info-card-grid">${list.map(c => {
-            const phones = Array.isArray(c.phones) ? c.phones : (c.phone ? [c.phone] : []);
+        : `<div class="compact-list">${list.map(c => {
+            const phones = Array.isArray(c.phones) ? c.phones.filter(Boolean) : (c.phone ? [c.phone] : []);
+            const primary = phones[0] || '';
+            const extras = phones.slice(1);
+            const isOpen = expandedContacts.has(String(c.id));
             return `
-              <article class="iso-card contact-card">
-                <div class="row-between">
-                  <div>
-                    <div class="t-title-md">${escapeHtml(c.name || '')}</div>
-                    <div class="t-caption muted">${escapeHtml(c.category || '')}</div>
+              <div class="compact-item">
+                <div class="compact-item-top">
+                  <div class="compact-item-meta">
+                    <span class="t-body" style="font-weight:var(--weight-bold);">${escapeHtml(c.name || '')}</span>
+                    ${c.category ? `<span class="state-pill state-pill--neutral">${escapeHtml(c.category)}</span>` : ''}
                   </div>
-                  ${editable ? `
-                    <div class="row-inline" style="gap:0;">
-                      <button type="button" class="iso-icon-btn iso-act" style="width:2.25rem;height:2.25rem;" data-action="edit-contact-item" data-id="${escapeHtml(c.id)}" aria-label="${escapeHtml(t('edit'))}">${icon('pencil', 'icon-xs')}</button>
-                      <button type="button" class="iso-icon-btn iso-act" style="width:2.25rem;height:2.25rem;color:var(--status-danger-fg);" data-action="delete-contact-item" data-id="${escapeHtml(c.id)}" aria-label="${escapeHtml(t('delete'))}">${icon('trash', 'icon-xs')}</button>
-                    </div>` : ''}
+                  <div class="row-inline" style="gap:2px;flex:none;">
+                    ${extras.length > 0 ? `
+                      <button type="button" class="mini-action-btn iso-act" data-action="toggle-contact-phones" data-id="${escapeHtml(c.id)}">
+                        <span>${isOpen ? escapeHtml(t('lessNumbers')) : `+${extras.length} ${escapeHtml(t('moreNumbers'))}`}</span>
+                        ${icon(isOpen ? 'chevDown' : 'chevRight', 'icon-xs')}
+                      </button>` : ''}
+                    ${editable ? `
+                      <button type="button" class="iso-icon-btn iso-act" style="width:2rem;height:2rem;" data-action="edit-contact-item" data-id="${escapeHtml(c.id)}" aria-label="${escapeHtml(t('edit'))}">${icon('pencil', 'icon-xs')}</button>
+                      <button type="button" class="iso-icon-btn iso-act" style="width:2rem;height:2rem;color:var(--status-danger-fg);" data-action="delete-contact-item" data-id="${escapeHtml(c.id)}" aria-label="${escapeHtml(t('delete'))}">${icon('trash', 'icon-xs')}</button>` : ''}
+                  </div>
                 </div>
-                <div class="stack-tight">
-                  ${phones.map(p => `
-                    <div class="contact-phone-row">
-                      <span class="t-amount num">${escapeHtml(p)}</span>
-                      <div class="row-inline" style="gap:4px;">
-                        <a class="mini-action-btn iso-act" href="tel:${escapeHtml(p)}">${escapeHtml(t('callBtn'))}</a>
-                        <button type="button" class="mini-action-btn iso-act" data-action="copy-text" data-text="${escapeHtml(p)}">${escapeHtml(t('copyBtn'))}</button>
-                      </div>
-                    </div>`).join('')}
-                </div>
-              </article>`;
+                ${primary ? `
+                  <div class="compact-num-row">
+                    <span class="compact-num-text num">${escapeHtml(primary)}</span>
+                    <div class="row-inline" style="gap:4px;">
+                      <a class="mini-action-btn iso-act" href="tel:${escapeHtml(primary)}">${escapeHtml(t('callBtn'))}</a>
+                      <button type="button" class="mini-action-btn iso-act" data-action="copy-text" data-text="${escapeHtml(primary)}">${escapeHtml(t('copyBtn'))}</button>
+                    </div>
+                  </div>` : ''}
+                ${(isOpen && extras.length > 0) ? `
+                  <div class="compact-extra-phones">
+                    ${extras.map(p => `
+                      <div class="compact-num-row">
+                        <span class="compact-num-text num">${escapeHtml(p)}</span>
+                        <div class="row-inline" style="gap:4px;">
+                          <a class="mini-action-btn iso-act" href="tel:${escapeHtml(p)}">${escapeHtml(t('callBtn'))}</a>
+                          <button type="button" class="mini-action-btn iso-act" data-action="copy-text" data-text="${escapeHtml(p)}">${escapeHtml(t('copyBtn'))}</button>
+                        </div>
+                      </div>`).join('')}
+                  </div>` : ''}
+              </div>`;
           }).join('')}</div>`}
     </section>`;
 }
 
-// ---------- 3. LUCKY WHEEL VIEW ----------
+// ---------- 3. STEP-BY-STEP INSTALL APP GUIDE ----------
+const INSTALL_STEPS = [
+  { file: 'Step-01.jpeg', bn: 'ব্রাউজারে অ্যাপটি ওপেন করে মেনু (⋮) আইকনে ট্যাপ করুন।', en: 'Open the app in Chrome and tap the menu (⋮) icon.' },
+  { file: 'Step-02.jpeg', bn: 'মেনু থেকে "Add to Home screen" বা "Install app" নির্বাচন করুন।', en: 'Select "Add to Home screen" or "Install app" from the menu.' },
+  { file: 'Step-03.jpeg', bn: 'পপআপে "Install" অপশনে ট্যাপ করুন।', en: 'Tap "Install" on the confirmation prompt.' },
+  { file: 'Step-04.jpeg', bn: 'ইনস্টল প্রক্রিয়াটি সম্পন্ন হতে কয়েক সেকেন্ড অপেক্ষা করুন।', en: 'Wait a few seconds for the installation to complete.' },
+  { file: 'Step-05.jpeg', bn: 'হোম স্ক্রিনে Isotope Mess আইকনটি যুক্ত হয়ে যাবে।', en: 'The Isotope Mess icon will appear on your home screen.' },
+  { file: 'Step-06.jpeg', bn: 'আইকনে ট্যাপ করে অ্যাপের মতো ফুল-স্ক্রিনে ব্যবহার করুন।', en: 'Tap the icon anytime to open it like a native app.' },
+];
+
+export function renderInstallView() {
+  return `
+    <section class="stack-section">
+      ${backToMoreBtn()}
+      <div>
+        <h1 class="t-title-lg" style="margin:0;">${escapeHtml(t('installApp'))}</h1>
+        <div class="t-caption muted">${escapeHtml(t('installAppSub'))}</div>
+      </div>
+
+      <div class="install-steps-grid">
+        ${INSTALL_STEPS.map((st, idx) => `
+          <article class="install-step-card">
+            <div class="install-step-head">
+              <span class="install-step-num">${idx + 1}</span>
+              <span class="t-label" style="font-weight:var(--weight-bold);">${escapeHtml(t('installStep'))} ${idx + 1}</span>
+            </div>
+            <p class="t-caption secondary" style="margin:0;">${escapeHtml(state.lang === 'bn' ? st.bn : st.en)}</p>
+            <img src="/assets/install/${st.file}" alt="${escapeHtml(t('installStep'))} ${idx + 1}" class="install-step-img" loading="lazy">
+          </article>`).join('')}
+      </div>
+    </section>`;
+}
+
+// ---------- 4. LUCKY WHEEL VIEW (Ratio Mode) ----------
 export function renderWheelView() {
   initWheelEntriesFromMembers();
   const editable = canEdit('wheel');
@@ -298,7 +313,7 @@ export function renderWheelView() {
           </div>
           <div class="row-inline" style="flex-wrap:wrap;justify-content:center;">
             <button type="button" class="iso-btn iso-btn--secondary iso-act" style="min-height:2.25rem;padding:0 var(--space-3);font:var(--label);" data-action="wheel-shuffle">${escapeHtml(t('shuffleBtn'))}</button>
-            <button type="button" class="iso-btn ${wheelState.showWeights ? 'iso-btn--primary' : 'iso-btn--secondary'} iso-act" style="min-height:2.25rem;padding:0 var(--space-3);font:var(--label);" data-action="wheel-toggle-weights">${escapeHtml(t('advancedWeights'))}</button>
+            <button type="button" class="iso-btn ${wheelState.showRatio ? 'iso-btn--primary' : 'iso-btn--secondary'} iso-act" style="min-height:2.25rem;padding:0 var(--space-3);font:var(--label);" data-action="wheel-toggle-ratio">${escapeHtml(t('advancedWeights'))}</button>
             <button type="button" class="iso-btn iso-btn--secondary iso-act" style="min-height:2.25rem;padding:0 var(--space-3);font:var(--label);" data-action="wheel-reset-entries" title="Reset">↺</button>
           </div>
         </div>
@@ -312,13 +327,20 @@ export function renderWheelView() {
           <div class="stack-tight" style="max-height:24rem;overflow-y:auto;">
             ${wheelState.entries.map((entry, idx) => {
               const color = WHEEL_COLORS[idx % WHEEL_COLORS.length];
+              const share = getEntrySharePct(entry);
+              const rVal = Math.max(1, Number(entry.ratio || 1));
               return `
                 <div class="wheel-entry-row">
                   <span class="wheel-swatch" style="background:${color};"></span>
                   <span class="t-body truncate" style="flex:1;font-weight:var(--weight-medium);">${escapeHtml(entry.name)}</span>
-                  ${wheelState.showWeights
-                    ? `<input type="number" min="0" max="100" step="0.5" class="iso-field" style="width:4.5rem;min-height:2.1rem;padding:2px 6px;font:var(--caption);text-align:right;" value="${entry.pct}" data-wheel-pct="${escapeHtml(entry.id)}" aria-label="%"><span class="t-caption muted">%</span>`
-                    : `<span class="t-caption muted num" style="min-width:2.75rem;text-align:right;font-weight:var(--weight-semibold);">${entry.pct}%</span>`}
+                  ${wheelState.showRatio
+                    ? `<div class="ratio-stepper">
+                         <button type="button" class="ratio-btn" data-action="wheel-ratio-step" data-id="${escapeHtml(entry.id)}" data-delta="-1" aria-label="-">−</button>
+                         <span class="ratio-val num">${rVal}×</span>
+                         <button type="button" class="ratio-btn" data-action="wheel-ratio-step" data-id="${escapeHtml(entry.id)}" data-delta="1" aria-label="+">+</button>
+                       </div>
+                       <span class="t-caption muted num" style="min-width:2.25rem;text-align:right;">${share}%</span>`
+                    : `<span class="t-caption muted num" style="min-width:2.5rem;text-align:right;font-weight:var(--weight-semibold);">${rVal}× (${share}%)</span>`}
                   <button type="button" class="iso-icon-btn iso-act" style="width:2.25rem;height:2.25rem;" data-action="wheel-dup-entry" data-id="${escapeHtml(entry.id)}" title="${escapeHtml(t('duplicate'))}" aria-label="${escapeHtml(t('duplicate'))}">${icon('copy', 'icon-sm')}</button>
                   <button type="button" class="iso-icon-btn iso-act" style="width:2.25rem;height:2.25rem;color:var(--status-danger-fg);" data-action="wheel-del-entry" data-id="${escapeHtml(entry.id)}" title="${escapeHtml(t('delete'))}" aria-label="${escapeHtml(t('delete'))}">${icon('trash', 'icon-sm')}</button>
                 </div>`;
@@ -341,11 +363,11 @@ export function drawLuckyWheel() {
   const entries = wheelState.entries;
   if (!entries || entries.length === 0) return;
 
-  const totalPct = entries.reduce((s, e) => s + Math.max(0.01, Number(e.pct || 0)), 0) || 1;
+  const totalRatio = entries.reduce((s, e) => s + Math.max(1, Number(e.ratio || 1)), 0) || 1;
   let start = wheelState.angle;
 
   entries.forEach((entry, idx) => {
-    const slice = (Math.max(0.01, Number(entry.pct || 0)) / totalPct) * Math.PI * 2;
+    const slice = (Math.max(1, Number(entry.ratio || 1)) / totalRatio) * Math.PI * 2;
     const end = start + slice;
 
     ctx.beginPath();
@@ -403,11 +425,11 @@ export function spinLuckyWheel(onFinish) {
       wheelState.spinning = false;
       if (btn) btn.disabled = false;
       const normAngle = ((0 - wheelState.angle) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
-      const totalPct = wheelState.entries.reduce((s, e) => s + Math.max(0.01, Number(e.pct || 0)), 0) || 1;
+      const totalRatio = wheelState.entries.reduce((s, e) => s + Math.max(1, Number(e.ratio || 1)), 0) || 1;
       let acc = 0;
       let winnerIdx = 0;
       for (let i = 0; i < wheelState.entries.length; i++) {
-        acc += (Math.max(0.01, Number(wheelState.entries[i].pct || 0)) / totalPct) * Math.PI * 2;
+        acc += (Math.max(1, Number(wheelState.entries[i].ratio || 1)) / totalRatio) * Math.PI * 2;
         if (normAngle <= acc) { winnerIdx = i; break; }
       }
       wheelState.lastWinnerIndex = winnerIdx;
