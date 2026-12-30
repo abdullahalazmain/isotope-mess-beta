@@ -5,7 +5,7 @@
 
 export const SCHEMA_VERSION = '4.0';
 export const MESS_ID = 'ISO-MESS-2026-06';
-export const FIREBASE_FIRESTORE_URL = 'https://www.gstatic.com/firebasejs/12.17.0/firebase-firestore.js';
+export const FIREBASE_FIRESTORE_URL = 'https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js';
 
 // Passwords are stored strictly in Firestore (app/config) — never in source code.
 export const DEFAULT_CUSTOM_ADJ_LABEL_BN = 'অন্যান্য';
