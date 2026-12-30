@@ -322,28 +322,36 @@ export async function resetYearInFirestore(year) {
   batch.set(doc(window.firebaseDb, ...base, 'config', 'primary'), {
     activeMonth,
     activeYear: year,
-    customAdjLabel: state.customAdjLabel || DEFAULT_CUSTOM_ADJ_LABEL_BN,
+    customAdjLabel: '',
     currency: 'BDT',
     environment: targetEnv,
     schemaVersion: SCHEMA_VERSION,
     updatedAt: now,
   }, { merge: true });
 
-  batch.set(doc(window.firebaseDb, ...base, 'config', 'members'), {
-    list: [],
-    total: 0,
-    environment: targetEnv,
-    schemaVersion: SCHEMA_VERSION,
-    updatedAt: now,
-  });
-
+  // Preserve masterMembers (with join dates and all member info), paymentMethods, contacts, wheelHistory.
+  // Only reset accounting data across all 12 months.
+  const preservedMembers = Array.isArray(state.masterMembers) ? state.masterMembers : [];
   for (let m = 1; m <= 12; m++) {
     const mKey = `${year}-${String(m).padStart(2, '0')}`;
+    const zeroedMembers = preservedMembers
+      .filter(mm => mm && mm.isActive !== false)
+      .map(mm => ({
+        id: mm.id,
+        name: mm.name,
+        meals: 0,
+        bazarDeposit: 0,
+        rent: 0,
+        rentPaid: false,
+        prevAdj: 0,
+        fridgeAdj: 0,
+      }));
     const docData = normalizeMonthDoc(mKey, {
       monthKey: mKey,
+      customAdjLabel: '',
       fixedCosts: { ...EMPTY_FIXED_COSTS },
       billStatus: { ...EMPTY_BILL_STATUS },
-      members: [],
+      members: zeroedMembers,
       notices: [],
       transactions: [],
     });

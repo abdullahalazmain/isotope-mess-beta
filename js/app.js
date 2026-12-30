@@ -1393,7 +1393,7 @@ document.addEventListener('submit', async (e) => {
       khala: form.elements.status_khala.checked,
       waste: form.elements.status_waste.checked,
     };
-    const nextLabel = sanitizeText(fd.get('customAdjLabel'), 60) || DEFAULT_CUSTOM_ADJ_LABEL_BN;
+    const nextLabel = sanitizeText(fd.get('customAdjLabel'), 60);
     openConfirmSheet(t('confirmActionTitle'), t('confirmSaveMsg'), async () => {
       state.fixedCosts = nextFixed;
       state.billStatus = nextStatus;
@@ -1485,12 +1485,30 @@ document.addEventListener('submit', async (e) => {
     }
     const code = String(fd.get('code') || '').trim().toUpperCase();
     if (code !== `RESET ${year}` && code !== 'RESET') return;
-    state.masterMembers = [];
+    // Preserve masterMembers, paymentMethods, contacts, and wheelHistory.
+    // Reset only accounting data for all 12 months.
+    state.customAdjLabel = '';
     state.months = createYearMonths(year);
+    const activeZeroed = (state.masterMembers || [])
+      .filter(mm => mm && mm.isActive !== false)
+      .map(mm => ({
+        id: mm.id,
+        name: mm.name,
+        meals: 0,
+        bazarDeposit: 0,
+        rent: 0,
+        rentPaid: false,
+        prevAdj: 0,
+        fridgeAdj: 0,
+      }));
+    Object.keys(state.months).forEach(k => {
+      state.months[k].customAdjLabel = '';
+      state.months[k].members = activeZeroed.map(x => ({ ...x }));
+    });
     state.activeMonth = `${year}-01`;
     state.fixedCosts = { ...EMPTY_FIXED_COSTS };
     state.billStatus = { ...EMPTY_BILL_STATUS };
-    state.members = [];
+    state.members = activeZeroed.map(x => ({ ...x }));
     state.notices = [];
     state.transactions = [];
     closeSheet();
