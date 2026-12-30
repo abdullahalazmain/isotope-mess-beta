@@ -1,5 +1,5 @@
 // Isotope Mess v4 — Service Worker
-const CACHE_NAME = 'isotope-mess-v5.1';
+const CACHE_NAME = 'isotope-mess-v5.5';
 const STATIC_ASSETS = [
   '/',
   '/index.html',

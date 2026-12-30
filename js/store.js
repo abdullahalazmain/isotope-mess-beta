@@ -175,7 +175,7 @@ export function createEmptyMonth(monthKey = DEFAULT_MONTH_KEY) {
     schemaVersion: SCHEMA_VERSION,
     fixedCosts: { ...EMPTY_FIXED_COSTS },
     billStatus: { ...EMPTY_BILL_STATUS },
-    customAdjLabel: state.customAdjLabel || DEFAULT_CUSTOM_ADJ_LABEL_BN,
+    customAdjLabel: '',
     members: getActiveMembersForMonth(monthKey).map(m => ({
       id: m.id,
       name: m.name,
@@ -323,7 +323,7 @@ export function hydrateActiveMonth(monthKey) {
   const doc = state.months[monthKey];
   state.fixedCosts = { ...EMPTY_FIXED_COSTS, ...(doc.fixedCosts || {}) };
   state.billStatus = { ...EMPTY_BILL_STATUS, ...(doc.billStatus || {}) };
-  state.customAdjLabel = doc.customAdjLabel || state.customAdjLabel || DEFAULT_CUSTOM_ADJ_LABEL_BN;
+  state.customAdjLabel = doc.customAdjLabel || '';
   state.notices = Array.isArray(doc.notices) ? doc.notices.map(n => ({ ...n })) : [];
   state.transactions = Array.isArray(doc.transactions) ? doc.transactions.map(t => ({ ...t })) : [];
   state.members = syncMembersForMonth(monthKey, doc.members || []);

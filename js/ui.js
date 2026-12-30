@@ -211,10 +211,10 @@ function renderHomeView() {
             <span class="hero-stat-label row-inline" style="gap:2px;">${escapeHtml(t('prevBalance'))}${isJan ? '' : icon('chevRight', 'icon-xs')}</span>
             <span class="hero-stat-value num" style="color:${prevColor};">${escapeHtml(fmtMoney(Math.abs(prevVal), true))}${prevTag ? ` <span class="t-caption">(${escapeHtml(prevTag)})</span>` : ''}</span>
           </button>
-          <div class="hero-stat" style="align-items:flex-end;">
-            <span class="hero-stat-label">${escapeHtml(t('totalDeposit'))}</span>
+          <button type="button" class="hero-stat-btn iso-act" style="align-items:flex-end;text-align:right;" data-action="go-my-txns" data-name="${escapeHtml(me.name)}">
+            <span class="hero-stat-label row-inline" style="gap:2px;">${escapeHtml(t('totalDeposit'))}${icon('chevRight', 'icon-xs')}</span>
             <span class="hero-stat-value num">${escapeHtml(fmtMoney(me.totalDeposit))}</span>
-          </div>
+          </button>
         </div>
       </div>
 
