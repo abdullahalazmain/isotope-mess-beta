@@ -471,6 +471,13 @@ button.kpi-card { cursor: pointer; }
   background: var(--brand-primary); color: var(--text-inverse); font-weight: var(--weight-bold);
 }
 .cal-day.is-today { box-shadow: inset 0 0 0 1.5px var(--brand-primary); }
+.cal-day.is-taken, .cal-day:disabled {
+  background: var(--bg-surface-subtle);
+  color: var(--text-muted);
+  opacity: 0.45;
+  text-decoration: line-through;
+  cursor: not-allowed;
+}
 
 .time-grid {
   display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3);

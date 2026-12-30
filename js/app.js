@@ -1574,46 +1574,92 @@ function openContactSheet(item = null) {
     </form>`);
 }
 
+function getTakenDatesForDraw(drawId) {
+  const taken = new Set();
+  for (const h of (state.wheelHistory || [])) {
+    if (drawId && h.drawId === drawId && Array.isArray(h.dates)) {
+      h.dates.forEach(d => taken.add(Number(d)));
+    }
+  }
+  return taken;
+}
+
+function openDrawCompletedSheet() {
+  openSheet(`
+    <div style="text-align:center;display:flex;flex-direction:column;align-items:center;gap:var(--space-3);padding-block:var(--space-4);">
+      <div class="iso-avatar iso-avatar--lg" style="width:3.5rem;height:3.5rem;background:var(--status-success-bg);color:var(--status-success-fg);">${icon('check', 'icon-lg')}</div>
+      <h2 class="t-title-lg" style="margin:0;">${escapeHtml(t('drawCompletedTitle'))}</h2>
+      <div class="t-body muted">${escapeHtml(wheelState.purpose || t('luckyWheel'))}</div>
+    </div>
+    <div class="modal-actions" style="justify-content:center;">
+      <button type="button" class="iso-btn iso-btn--secondary iso-act" data-action="wheel-restart-draw">${escapeHtml(t('restartDrawBtn'))}</button>
+      <button type="button" class="iso-btn iso-btn--primary iso-act" data-action="wheel-finish-to-history">${escapeHtml(t('finishDrawBtn'))}</button>
+    </div>`);
+}
+
 function openWinnerSheet(entry, idx) {
   const purpose = wheelState.purpose || t('luckyWheel');
-  const prevCount = (state.wheelHistory || []).filter(h => h.purpose === purpose).length;
+  const drawId = wheelState.drawId || `draw-${Date.now()}`;
+  wheelState.drawId = drawId;
+  const prevCount = (state.wheelHistory || []).filter(h => (h.drawId || h.purpose) === drawId).length;
   const rank = prevCount + 1;
   const totalForDraw = Math.max(rank, Number(wheelState.totalDrawMembers) || wheelState.entries.length || 1);
   const isCustomBazar = wheelState.purposeKey === 'bazar' && wheelState.dayMode === 'custom';
-  const maxDays = getDaysInMonth(wheelState.targetMonth || state.activeMonth);
+  const monthKey = wheelState.targetMonth || state.activeMonth;
+  const [yStr, mStr] = String(monthKey).split('-');
+  const yNum = parseInt(yStr, 10) || new Date().getFullYear();
+  const mIdx = (parseInt(mStr, 10) || 1) - 1;
+  const maxDays = getDaysInMonth(monthKey);
+  const firstDow = new Date(yNum, mIdx, 1).getDay();
+  const takenDates = isCustomBazar ? getTakenDatesForDraw(drawId) : new Set();
+
   const autoDays = (wheelState.purposeKey === 'bazar' && wheelState.targetMonth)
     ? computeBazarDaysForRank(rank, totalForDraw, wheelState.targetMonth)
     : null;
-  const days = isCustomBazar ? null : autoDays;
+  const days = isCustomBazar ? 0 : autoDays;
 
   state.wheelHistory = Array.isArray(state.wheelHistory) ? state.wheelHistory : [];
   const rec = {
     id: String(Date.now()),
+    drawId,
     purpose,
     winner: entry.name,
     rank,
     days,
+    dates: [],
     date: new Date().toLocaleString('en-GB'),
   };
   state.wheelHistory.push(rec);
   saveAllToFirestore({ includeConfig: true }).catch(() => {});
 
+  const wDays = state.lang === 'bn'
+    ? ['রবি','সোম','মঙ্গল','বুধ','বৃহ','শুক্র','শনি']
+    : ['Su','Mo','Tu','We','Th','Fr','Sa'];
+
   const dayGridHtml = isCustomBazar ? `
     <div class="field-group" style="width:100%;text-align:left;margin-top:var(--space-2);">
-      <label class="field-label">${escapeHtml(t('pickDayCount'))}</label>
-      <div class="cal-grid" style="grid-template-columns:repeat(7,1fr);gap:4px;">
-        ${Array.from({ length: maxDays }, (_, i) => i + 1).map(d => `
-          <button type="button" class="cal-day iso-act" data-action="wheel-custom-day-pick" data-rec-id="${escapeHtml(rec.id)}" data-days="${d}">${d}</button>`).join('')}
+      <div class="row-between">
+        <label class="field-label" style="margin:0;">${escapeHtml(t('pickDayCount'))}</label>
+        <span class="t-caption muted">${escapeHtml(formatMonthLabel(monthKey, state.lang))}</span>
+      </div>
+      <div class="cal-weekdays">${wDays.map(w => `<div class="cal-weekday">${w}</div>`).join('')}</div>
+      <div class="cal-days">
+        ${Array.from({ length: firstDow }, () => `<div></div>`).join('')}
+        ${Array.from({ length: maxDays }, (_, i) => {
+          const d = i + 1;
+          const isTaken = takenDates.has(d);
+          return `<button type="button" class="cal-day iso-act${isTaken ? ' is-taken' : ''}" data-action="wheel-custom-day-toggle" data-rec-id="${escapeHtml(rec.id)}" data-day="${d}" aria-pressed="false" ${isTaken ? 'disabled' : ''}>${d}</button>`;
+        }).join('')}
       </div>
     </div>` : '';
 
   openSheet(`
-    <div style="text-align:center;display:flex;flex-direction:column;align-items:center;gap:var(--space-3);padding-block:var(--space-3);">
+    <div style="text-align:center;display:flex;flex-direction:column;align-items:center;gap:var(--space-3);padding-block:var(--space-2);">
       <span class="state-pill state-pill--paid">#${rank} · ${escapeHtml(purpose)}</span>
-      <div class="iso-avatar iso-avatar--lg" style="width:4rem;height:4rem;font-size:1.75rem;">${escapeHtml(entry.name.charAt(0).toUpperCase())}</div>
-      <h2 class="t-title-lg" style="margin:0;font-size:1.75rem;">${escapeHtml(entry.name)}</h2>
+      <div class="iso-avatar iso-avatar--lg" style="width:3.5rem;height:3.5rem;font-size:1.5rem;">${escapeHtml(entry.name.charAt(0).toUpperCase())}</div>
+      <h2 class="t-title-lg" style="margin:0;font-size:1.625rem;">${escapeHtml(entry.name)}</h2>
       ${autoDays !== null && !isCustomBazar ? `<div class="t-title-md num" style="color:var(--brand-secondary);">${autoDays} ${escapeHtml(t('daysUnit'))}</div>` : ''}
-      ${isCustomBazar ? `<div id="wheelCustomDayLbl" class="t-title-md num" style="color:var(--brand-secondary);">—</div>` : ''}
+      ${isCustomBazar ? `<div id="wheelCustomDayLbl" class="t-label num" style="color:var(--brand-secondary);">0 ${escapeHtml(t('daysUnit'))}</div>` : ''}
       ${dayGridHtml}
     </div>
     <div class="modal-actions" style="justify-content:center;">
@@ -1687,11 +1733,51 @@ document.addEventListener('click', async (e) => {
     openAdminUnlockModal(false, 'wheel');
   } else if (act === 'wheel-delete-group') {
     if (!state.isAdmin && !state.unlocked?.wheel && !isLocalDevHost()) { openAdminUnlockModal(false, 'wheel'); return; }
-    const purpose = el.getAttribute('data-purpose');
+    const drawId = el.getAttribute('data-draw-id');
     openConfirmSheet(t('confirmActionTitle'), t('confirmDeleteMsg'), async () => {
-      state.wheelHistory = (state.wheelHistory || []).filter(h => (h.purpose || 'General') !== purpose);
+      state.wheelHistory = (state.wheelHistory || []).filter(h => (h.drawId || h.purpose || 'General') !== drawId);
       await commitSave(true);
     }, true);
+  } else if (act === 'open-wheel-month-picker') {
+    const year = getYearFromKey(state.activeMonth);
+    const months = Array.from({ length: 12 }, (_, i) => `${year}-${String(i + 1).padStart(2, '0')}`);
+    const cur = wheelState.targetMonth || state.activeMonth;
+    openSheet(`
+      <div class="modal-head">
+        <h2 class="t-title-lg" style="margin:0;">${escapeHtml(t('targetMonthLabel'))}</h2>
+        <button type="button" class="iso-icon-btn iso-act" data-action="close-modal" aria-label="${escapeHtml(t('close'))}">${icon('x')}</button>
+      </div>
+      <div class="member-pick-list">
+        ${months.map(k => `
+          <button type="button" class="member-pick-btn iso-act" aria-pressed="${k === cur}" data-action="pick-wheel-month" data-month="${k}">
+            ${icon('calendar', 'icon-sm')}
+            <span class="t-body" style="flex:1;">${escapeHtml(formatMonthLabel(k, state.lang))} (${getDaysInMonth(k)} ${escapeHtml(t('daysUnit'))})</span>
+            ${k === cur ? icon('check', 'icon-sm') : ''}
+          </button>`).join('')}
+      </div>`);
+  } else if (act === 'pick-wheel-month') {
+    wheelState.targetMonth = el.getAttribute('data-month') || state.activeMonth;
+    closeSheet();
+    renderMainView();
+  } else if (act === 'open-wheel-duration-picker') {
+    const cur = Number(wheelState.durationSec) || 5;
+    openSheet(`
+      <div class="modal-head">
+        <h2 class="t-title-lg" style="margin:0;">${escapeHtml(t('spinDuration'))}</h2>
+        <button type="button" class="iso-icon-btn iso-act" data-action="close-modal" aria-label="${escapeHtml(t('close'))}">${icon('x')}</button>
+      </div>
+      <div class="member-pick-list">
+        ${[3, 5, 8, 12].map(s => `
+          <button type="button" class="member-pick-btn iso-act" aria-pressed="${s === cur}" data-action="pick-wheel-duration" data-sec="${s}">
+            ${icon('clock', 'icon-sm')}
+            <span class="t-body" style="flex:1;">${s}s</span>
+            ${s === cur ? icon('check', 'icon-sm') : ''}
+          </button>`).join('')}
+      </div>`);
+  } else if (act === 'pick-wheel-duration') {
+    wheelState.durationSec = parseInt(el.getAttribute('data-sec'), 10) || 5;
+    closeSheet();
+    renderMainView();
   } else if (act === 'open-adm-dep-member-picker') {
     const members = state.members || [];
     openSheet(`
@@ -1769,36 +1855,51 @@ document.addEventListener('click', async (e) => {
   } else if (act === 'wheel-day-mode-pick') {
     wheelState.dayMode = el.getAttribute('data-mode') || 'auto';
     renderMainView();
-  } else if (act === 'wheel-custom-day-pick') {
+  } else if (act === 'wheel-custom-day-toggle') {
     const recId = el.getAttribute('data-rec-id');
-    const days = parseInt(el.getAttribute('data-days'), 10);
+    const day = parseInt(el.getAttribute('data-day'), 10);
     const rec = (state.wheelHistory || []).find(h => String(h.id) === String(recId));
-    if (rec && Number.isFinite(days)) {
-      rec.days = days;
+    if (rec && Number.isFinite(day)) {
+      rec.dates = Array.isArray(rec.dates) ? rec.dates : [];
+      const pos = rec.dates.indexOf(day);
+      if (pos >= 0) {
+        rec.dates.splice(pos, 1);
+        el.setAttribute('aria-pressed', 'false');
+      } else {
+        rec.dates.push(day);
+        rec.dates.sort((a, b) => a - b);
+        el.setAttribute('aria-pressed', 'true');
+      }
+      rec.days = rec.dates.length;
       saveAllToFirestore({ includeConfig: true }).catch(() => {});
       const lbl = document.getElementById('wheelCustomDayLbl');
-      if (lbl) lbl.textContent = `${days} ${t('daysUnit')}`;
-      el.closest('.cal-grid')?.querySelectorAll('.cal-day').forEach(b => b.classList.remove('is-selected'));
-      el.classList.add('is-selected');
+      if (lbl) lbl.textContent = rec.dates.length ? `${rec.dates.join(', ')} (${rec.dates.length} ${t('daysUnit')})` : `0 ${t('daysUnit')}`;
     }
   } else if (act === 'wheel-finish-to-history') {
+    closeSheet();
     wheelState.activeDraw = false;
     wheelState.completed = false;
+    wheelState.drawId = '';
     wheelState.stage = 'history';
     resetWheelEntriesToMembers();
     renderMainView();
   } else if (act === 'wheel-restart-draw') {
-    const purpose = wheelState.purpose || t('luckyWheel');
-    state.wheelHistory = (state.wheelHistory || []).filter(h => h.purpose !== purpose);
-    saveAllToFirestore({ includeConfig: true }).catch(() => {});
+    closeSheet();
+    const curDrawId = wheelState.drawId;
+    if (curDrawId) {
+      state.wheelHistory = (state.wheelHistory || []).filter(h => h.drawId !== curDrawId);
+      saveAllToFirestore({ includeConfig: true }).catch(() => {});
+    }
     resetWheelEntriesToMembers();
     wheelState.completed = false;
+    wheelState.drawId = `draw-${Date.now()}`;
     wheelState.totalDrawMembers = wheelState.entries.length;
     renderMainView();
   } else if (act === 'wheel-finish-draw') {
     openConfirmSheet(t('confirmActionTitle'), t('finishDrawBtn') + '?', () => {
       wheelState.activeDraw = false;
       wheelState.completed = false;
+      wheelState.drawId = '';
       wheelState.stage = 'setup';
       resetWheelEntriesToMembers();
       renderMainView();
@@ -1816,23 +1917,41 @@ document.addEventListener('click', async (e) => {
     if (wheelState.entries.length === 1) {
       const last = wheelState.entries[0];
       const purpose = wheelState.purpose || t('luckyWheel');
-      const prevCount = (state.wheelHistory || []).filter(h => h.purpose === purpose).length;
+      const drawId = wheelState.drawId || `draw-${Date.now()}`;
+      wheelState.drawId = drawId;
+      const prevCount = (state.wheelHistory || []).filter(h => (h.drawId || h.purpose) === drawId).length;
       const rank = prevCount + 1;
       const totalForDraw = Math.max(rank, Number(wheelState.totalDrawMembers) || rank);
-      const days = (wheelState.purposeKey === 'bazar' && wheelState.dayMode !== 'custom' && wheelState.targetMonth)
-        ? computeBazarDaysForRank(rank, totalForDraw, wheelState.targetMonth)
-        : null;
+      let days = null;
+      let dates = [];
+      if (wheelState.purposeKey === 'bazar' && wheelState.targetMonth) {
+        if (wheelState.dayMode === 'custom') {
+          const taken = getTakenDatesForDraw(drawId);
+          const maxDays = getDaysInMonth(wheelState.targetMonth);
+          for (let d = 1; d <= maxDays; d++) {
+            if (!taken.has(d)) dates.push(d);
+          }
+          days = dates.length;
+        } else {
+          days = computeBazarDaysForRank(rank, totalForDraw, wheelState.targetMonth);
+        }
+      }
       state.wheelHistory = Array.isArray(state.wheelHistory) ? state.wheelHistory : [];
       state.wheelHistory.push({
         id: String(Date.now() + 1),
+        drawId,
         purpose,
         winner: last.name,
         rank,
         days,
+        dates,
         date: new Date().toLocaleString('en-GB'),
       });
       saveAllToFirestore({ includeConfig: true }).catch(() => {});
       wheelState.completed = true;
+      renderMainView();
+      openDrawCompletedSheet();
+      return;
     }
     closeSheet();
     renderMainView();
@@ -1941,6 +2060,7 @@ document.addEventListener('submit', async (e) => {
     }
     wheelState.dayMode = String(fd.get('dayMode') || 'auto');
     wheelState.completed = false;
+    wheelState.drawId = `draw-${Date.now()}`;
     wheelState.durationSec = Math.max(2, Math.min(15, Number(fd.get('durationSec')) || 5));
     wheelState.totalDrawMembers = wheelState.entries.length;
     wheelState.activeDraw = true;

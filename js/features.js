@@ -26,6 +26,7 @@ export const wheelState = {
   stage: 'setup',        // 'setup' | 'wheel' | 'history'
   activeDraw: false,     // stays true until admin clicks Finish (সমাপ্ত)
   completed: false,      // true when only 1 member remains & auto-recorded
+  drawId: '',            // unique ID per draw session so history never merges draws
   purposeKey: 'bazar',   // 'bazar' | 'clean' | 'other'
   purpose: '',
   targetMonth: '',       // e.g. '2027-01' for bazar day split
@@ -321,17 +322,21 @@ export function renderWheelView() {
               <input type="hidden" name="dayMode" value="${escapeHtml(wheelState.dayMode || 'auto')}">
             </div>
             <div class="field-group">
-              <label class="field-label" for="whTargetMonth">${escapeHtml(t('targetMonthLabel'))}</label>
-              <select id="whTargetMonth" name="targetMonth" class="iso-field">
-                ${months.map((k, idx) => `<option value="${k}" ${k === targetMonth ? 'selected' : ''}>${monthNames[idx]} ${year} (${getDaysInMonth(k)} ${escapeHtml(t('daysUnit'))})</option>`).join('')}
-              </select>
+              <label class="field-label">${escapeHtml(t('targetMonthLabel'))}</label>
+              <button type="button" class="iso-field iso-act" style="display:flex;align-items:center;justify-content:space-between;text-align:left;cursor:pointer;" data-action="open-wheel-month-picker">
+                <span>${escapeHtml(monthNames[(parseInt(String(targetMonth).split('-')[1], 10) || 1) - 1])} ${year} (${getDaysInMonth(targetMonth)} ${escapeHtml(t('daysUnit'))})</span>
+                ${icon('chevDown', 'icon-sm')}
+              </button>
+              <input type="hidden" name="targetMonth" value="${escapeHtml(targetMonth)}">
             </div>` : ''}
 
           <div class="field-group">
-            <label class="field-label" for="whDur">${escapeHtml(t('spinDuration'))}</label>
-            <select id="whDur" name="durationSec" class="iso-field">
-              ${[3, 5, 8, 12].map(s => `<option value="${s}" ${wheelState.durationSec === s ? 'selected' : ''}>${s}s</option>`).join('')}
-            </select>
+            <label class="field-label">${escapeHtml(t('spinDuration'))}</label>
+            <button type="button" class="iso-field iso-act" style="display:flex;align-items:center;justify-content:space-between;text-align:left;cursor:pointer;" data-action="open-wheel-duration-picker">
+              <span>${wheelState.durationSec}s</span>
+              ${icon('chevDown', 'icon-sm')}
+            </button>
+            <input type="hidden" name="durationSec" value="${wheelState.durationSec}">
           </div>
           <button type="submit" class="iso-btn iso-btn--primary iso-act">${escapeHtml(t('startDraw'))}</button>
         </form>
@@ -342,9 +347,9 @@ export function renderWheelView() {
     const history = state.wheelHistory || [];
     const grouped = new Map();
     for (const item of history) {
-      const key = item.purpose || 'General';
-      if (!grouped.has(key)) grouped.set(key, []);
-      grouped.get(key).push(item);
+      const key = item.drawId || item.purpose || 'General';
+      if (!grouped.has(key)) grouped.set(key, { purpose: item.purpose || 'General', drawId: key, date: item.date || '', items: [] });
+      grouped.get(key).items.push(item);
     }
 
     return `
@@ -352,15 +357,18 @@ export function renderWheelView() {
         ${navBar}
         ${grouped.size === 0
           ? `<div class="iso-card empty-state">${icon('clock', 'icon-lg')}<div class="t-body muted">${escapeHtml(t('noWinnersYet'))}</div></div>`
-          : `<div class="stack">${Array.from(grouped.entries()).map(([purpose, items]) => {
-              const sorted = items.slice().sort((a, b) => Number(a.rank || 0) - Number(b.rank || 0));
+          : `<div class="stack">${Array.from(grouped.values()).reverse().map((grp) => {
+              const sorted = grp.items.slice().sort((a, b) => Number(a.rank || 0) - Number(b.rank || 0));
               return `
                 <div class="iso-card stack">
                   <div class="row-between">
-                    <h2 class="t-title-md" style="margin:0;">${escapeHtml(purpose)}</h2>
+                    <div>
+                      <h2 class="t-title-md" style="margin:0;">${escapeHtml(grp.purpose)}</h2>
+                      ${grp.date ? `<div class="t-caption muted">${escapeHtml(grp.date)}</div>` : ''}
+                    </div>
                     <div class="row-inline">
                       <span class="state-pill state-pill--neutral">${sorted.length}</span>
-                      ${editable ? `<button type="button" class="iso-icon-btn iso-act" style="width:2.25rem;height:2.25rem;color:var(--status-danger-fg);" data-action="wheel-delete-group" data-purpose="${escapeHtml(purpose)}" aria-label="${escapeHtml(t('delete'))}">${icon('trash', 'icon-sm')}</button>` : ''}
+                      ${editable ? `<button type="button" class="iso-icon-btn iso-act" style="width:2.25rem;height:2.25rem;color:var(--status-danger-fg);" data-action="wheel-delete-group" data-draw-id="${escapeHtml(grp.drawId)}" aria-label="${escapeHtml(t('delete'))}">${icon('trash', 'icon-sm')}</button>` : ''}
                     </div>
                   </div>
                   <div class="list-group">
@@ -369,7 +377,7 @@ export function renderWheelView() {
                         <div class="iso-avatar" aria-hidden="true">${it.rank || (idx + 1)}</div>
                         <div style="min-width:0;">
                           <div class="row-title truncate">${escapeHtml(it.winner)}</div>
-                          <div class="row-sub">${escapeHtml(it.date || '')}</div>
+                          <div class="row-sub">${Array.isArray(it.dates) && it.dates.length ? `${it.dates.join(', ')}` : escapeHtml(it.date || '')}</div>
                         </div>
                         <div class="row-right">
                           <span class="state-pill state-pill--paid">#${it.rank || (idx + 1)}</span>
