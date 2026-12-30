@@ -123,7 +123,9 @@ function openAdminTabPicker() {
     </div>`);
 }
 
-function openCalcBreakdownSheet(monthKey = state.activeMonth, returnToMonth = null) {
+let calcNavStack = [];
+
+function openCalcBreakdownSheet(monthKey = state.activeMonth) {
   const isCurrent = monthKey === state.activeMonth;
   const mDoc = isCurrent
     ? { fixedCosts: state.fixedCosts, billStatus: state.billStatus, members: state.members, transactions: state.transactions }
@@ -142,11 +144,12 @@ function openCalcBreakdownSheet(monthKey = state.activeMonth, returnToMonth = nu
   const finalLabel = net > 0.005 ? `${t('netPayableWithRent')} (${t('due')})`
     : net < -0.005 ? `${t('netPayableWithRent')} (${t('credit')})`
     : `${t('netPayableWithRent')} (${t('allClear')})`;
+  const hasBack = calcNavStack.length > 0;
 
   openSheet(`
     <div class="modal-head">
       <div class="row-inline">
-        ${returnToMonth ? `<button type="button" class="iso-icon-btn iso-act" style="width:2.25rem;height:2.25rem;" data-action="back-to-calc" data-month="${escapeHtml(returnToMonth)}" aria-label="${escapeHtml(t('backBtn'))}">${icon('chevLeft', 'icon-sm')}</button>` : ''}
+        ${hasBack ? `<button type="button" class="iso-icon-btn iso-act" style="width:2.25rem;height:2.25rem;" data-action="back-to-calc" aria-label="${escapeHtml(t('backBtn'))}">${icon('chevLeft', 'icon-sm')}</button>` : ''}
         <div>
           <h2 class="t-title-lg" style="margin:0;">${escapeHtml(t('calcBreakdownTitle'))}</h2>
           <div class="t-caption muted">${escapeHtml(formatMonthLabel(monthKey, state.lang))}</div>
@@ -636,11 +639,11 @@ function openResetYearSheet() {
     <form class="stack" data-form="reset-year">
       <p class="t-caption muted" style="margin:0;">${escapeHtml(t('resetWarn'))}</p>
       <div class="export-grid">
-        <button type="button" class="export-tile iso-act" data-action="export-excel" data-scope="admin">${icon('download', 'icon-sm')}<span>Excel</span></button>
-        <button type="button" class="export-tile iso-act" data-action="export-csv" data-scope="admin">${icon('download', 'icon-sm')}<span>CSV</span></button>
-        <button type="button" class="export-tile iso-act" data-action="export-md" data-scope="admin">${icon('download', 'icon-sm')}<span>Markdown</span></button>
+        <button type="button" class="export-tile iso-act" data-action="export-excel" data-scope="admin" data-full-year="true">${icon('download', 'icon-sm')}<span>Excel</span></button>
+        <button type="button" class="export-tile iso-act" data-action="export-csv" data-scope="admin" data-full-year="true">${icon('download', 'icon-sm')}<span>CSV</span></button>
+        <button type="button" class="export-tile iso-act" data-action="export-md" data-scope="admin" data-full-year="true">${icon('download', 'icon-sm')}<span>Markdown</span></button>
         <button type="button" class="export-tile iso-act" data-action="export-json" data-scope="admin">${icon('download', 'icon-sm')}<span>JSON</span></button>
-        <button type="button" class="export-tile iso-act" data-action="print-pdf" data-scope="admin">${icon('printer', 'icon-sm')}<span>PDF</span></button>
+        <button type="button" class="export-tile iso-act" data-action="print-pdf" data-scope="admin" data-full-year="true">${icon('printer', 'icon-sm')}<span>PDF</span></button>
       </div>
       <div class="field-group">
         <label class="field-label" for="ryYear">${escapeHtml(t('resetYearLabel'))}</label>
@@ -754,28 +757,85 @@ function getExportContext(scope = 'personal') {
   return { m, isAdminScope, sel, rows, txns, tag };
 }
 
-function exportCSV(scope = 'personal') {
-  const { m, isAdminScope, rows, txns, tag } = getExportContext(scope);
-  let csv = '\uFEFF"Item","Total","Per Head","Status"\n';
-  for (const k of BILL_KEYS) {
-    csv += `"${t(k)}","${isAdminScope ? m.fixedCosts[k] : ''}","${m.perHead[k].toFixed(2)}","${isAdminScope ? (m.billStatus[k] ? 'Paid' : 'Pending') : ''}"\n`;
+function getYearMonthKeys() {
+  saveActiveMonthToDict();
+  const year = getYearFromKey(state.activeMonth);
+  return Array.from({ length: 12 }, (_, i) => `${year}-${String(i + 1).padStart(2, '0')}`);
+}
+
+function getMonthExportData(monthKey, scope = 'personal') {
+  const mDoc = monthKey === state.activeMonth
+    ? { fixedCosts: state.fixedCosts, billStatus: state.billStatus, members: state.members, transactions: state.transactions }
+    : (state.months[monthKey] || { fixedCosts: {}, billStatus: {}, members: [], transactions: [] });
+  const m = computeMonthMetrics(mDoc);
+  const isAdminScope = scope === 'admin' && state.isAdmin;
+  const sel = (mDoc.members || []).find(x => x.id === state.currentUserId || normalizeName(x.name) === normalizeName(state.currentUserId)) || (mDoc.members || [])[0];
+  const rows = isAdminScope
+    ? m.memberRows
+    : (sel ? m.memberRows.filter(r => r.id === sel.id || normalizeName(r.name) === normalizeName(sel.name)) : []);
+  const txns = isAdminScope
+    ? (mDoc.transactions || [])
+    : (sel ? (mDoc.transactions || []).filter(tx => normalizeName(tx.member) === normalizeName(sel.name)) : []);
+  return { m, isAdminScope, sel, rows, txns };
+}
+
+function exportCSV(scope = 'personal', fullYear = false) {
+  const keys = fullYear ? getYearMonthKeys() : [state.activeMonth];
+  const year = getYearFromKey(state.activeMonth);
+  const tag = (scope === 'admin' && state.isAdmin) ? 'Full_Mess' : 'Member';
+  let csv = '\uFEFF';
+  for (const mk of keys) {
+    const { m, isAdminScope, rows, txns } = getMonthExportData(mk, scope);
+    csv += `"=== ${formatMonthLabel(mk, state.lang)} ==="\n`;
+    csv += '"Item","Total","Per Head","Status"\n';
+    for (const k of BILL_KEYS) {
+      csv += `"${t(k)}","${isAdminScope ? m.fixedCosts[k] : ''}","${m.perHead[k].toFixed(2)}","${isAdminScope ? (m.billStatus[k] ? 'Paid' : 'Pending') : ''}"\n`;
+    }
+    csv += `"${t('totalMeals')}","${m.totalMeals}","-","-"\n`;
+    csv += `"${t('totalBazar')}","${m.totalBazar}","${t('mealRate')}: ${m.mealRate.toFixed(2)}","-"\n\n`;
+    csv += `"Member","Meals","Meal Cost","Utility","Prev Adj","Other","Rent","Bazar","Deposit","Net Due (incl. rent)"\n`;
+    for (const r of rows) {
+      csv += `"${r.name}","${r.meals}","${r.mealCost}","${r.utilitiesPerHead}","${r.prevAdj}","${r.fridgeAdj}","${r.rent}","${r.bazar}","${r.totalDeposit}","${r.netWithRent}"\n`;
+    }
+    csv += `\n"Date","Member","Note","Amount"\n`;
+    for (const tx of txns) {
+      csv += `"${tx.date || ''}","${tx.member}","${tx.note || ''}","${tx.amount}"\n`;
+    }
+    csv += '\n';
   }
-  csv += `"${t('totalMeals')}","${m.totalMeals}","-","-"\n`;
-  csv += `"${t('totalBazar')}","${m.totalBazar}","${t('mealRate')}: ${m.mealRate.toFixed(2)}","-"\n\n`;
-  csv += `"Member","Meals","Meal Cost","Utility","Prev Adj","Other","Rent","Bazar","Deposit","Net Due (incl. rent)"\n`;
-  for (const r of rows) {
-    csv += `"${r.name}","${r.meals}","${r.mealCost}","${r.utilitiesPerHead}","${r.prevAdj}","${r.fridgeAdj}","${r.rent}","${r.bazar}","${r.totalDeposit}","${r.netWithRent}"\n`;
-  }
-  csv += `\n"Date","Member","Note","Amount"\n`;
-  for (const tx of txns) {
-    csv += `"${tx.date || ''}","${tx.member}","${tx.note || ''}","${tx.amount}"\n`;
-  }
-  downloadFile(`Isotope_Mess_${tag}_${state.activeMonth}.csv`, csv, 'text/csv;charset=utf-8;');
+  const fname = fullYear ? `Isotope_Mess_${tag}_FullYear_${year}.csv` : `Isotope_Mess_${tag}_${state.activeMonth}.csv`;
+  downloadFile(fname, csv, 'text/csv;charset=utf-8;');
   showToast('CSV downloaded', 'success');
 }
 
-function exportExcel(scope = 'personal') {
-  const { m, isAdminScope, rows, txns, tag } = getExportContext(scope);
+function exportExcel(scope = 'personal', fullYear = false) {
+  const keys = fullYear ? getYearMonthKeys() : [state.activeMonth];
+  const year = getYearFromKey(state.activeMonth);
+  const tag = (scope === 'admin' && state.isAdmin) ? 'Full_Mess' : 'Member';
+
+  if (fullYear) {
+    const sheets = keys.map(mk => {
+      const { m, isAdminScope, rows, txns } = getMonthExportData(mk, scope);
+      const shortName = mk.slice(5);
+      const sRows = BILL_KEYS.map(k => `<Row><Cell><Data ss:Type="String">${escapeHtml(t(k))}</Data></Cell><Cell><Data ss:Type="Number">${isAdminScope ? m.fixedCosts[k] : 0}</Data></Cell><Cell><Data ss:Type="Number">${m.perHead[k].toFixed(2)}</Data></Cell><Cell><Data ss:Type="String">${m.billStatus[k] ? 'Paid' : 'Pending'}</Data></Cell></Row>`).join('');
+      const mRows = rows.map(r => `<Row><Cell><Data ss:Type="String">${escapeHtml(r.name)}</Data></Cell><Cell><Data ss:Type="Number">${r.meals}</Data></Cell><Cell><Data ss:Type="Number">${r.mealCost}</Data></Cell><Cell><Data ss:Type="Number">${r.utilitiesPerHead}</Data></Cell><Cell><Data ss:Type="Number">${r.prevAdj}</Data></Cell><Cell><Data ss:Type="Number">${r.fridgeAdj}</Data></Cell><Cell><Data ss:Type="Number">${r.rent}</Data></Cell><Cell><Data ss:Type="Number">${r.bazar}</Data></Cell><Cell><Data ss:Type="Number">${r.totalDeposit}</Data></Cell><Cell><Data ss:Type="Number">${r.netWithRent}</Data></Cell></Row>`).join('');
+      const tRows = txns.map(tx => `<Row><Cell><Data ss:Type="String">${escapeHtml(tx.date || '')}</Data></Cell><Cell><Data ss:Type="String">${escapeHtml(tx.member)}</Data></Cell><Cell><Data ss:Type="String">${escapeHtml(tx.note || '')}</Data></Cell><Cell><Data ss:Type="Number">${Number(tx.amount || 0)}</Data></Cell></Row>`).join('');
+      return `<Worksheet ss:Name="M-${shortName}"><Table>
+        <Row><Cell><Data ss:Type="String">${escapeHtml(formatMonthLabel(mk, state.lang))}</Data></Cell></Row>
+        <Row><Cell><Data ss:Type="String">Item</Data></Cell><Cell><Data ss:Type="String">Total</Data></Cell><Cell><Data ss:Type="String">Per Head</Data></Cell><Cell><Data ss:Type="String">Status</Data></Cell></Row>${sRows}
+        <Row></Row>
+        <Row><Cell><Data ss:Type="String">Member</Data></Cell><Cell><Data ss:Type="String">Meals</Data></Cell><Cell><Data ss:Type="String">Meal Cost</Data></Cell><Cell><Data ss:Type="String">Utility</Data></Cell><Cell><Data ss:Type="String">Prev Adj</Data></Cell><Cell><Data ss:Type="String">Other</Data></Cell><Cell><Data ss:Type="String">Rent</Data></Cell><Cell><Data ss:Type="String">Bazar</Data></Cell><Cell><Data ss:Type="String">Deposit</Data></Cell><Cell><Data ss:Type="String">Net Due</Data></Cell></Row>${mRows}
+        <Row></Row>
+        <Row><Cell><Data ss:Type="String">Date</Data></Cell><Cell><Data ss:Type="String">Member</Data></Cell><Cell><Data ss:Type="String">Note</Data></Cell><Cell><Data ss:Type="String">Amount</Data></Cell></Row>${tRows}
+      </Table></Worksheet>`;
+    }).join('');
+    const xmlFull = `<?xml version="1.0"?><?mso-application progid="Excel.Sheet"?><Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">${sheets}</Workbook>`;
+    downloadFile(`Isotope_Mess_${tag}_FullYear_${year}.xls`, xmlFull, 'application/vnd.ms-excel;charset=utf-8;');
+    showToast('Excel downloaded', 'success');
+    return;
+  }
+
+  const { m, isAdminScope, rows, txns } = getExportContext(scope);
   const summaryRows = BILL_KEYS.map(k => `
     <Row>
       <Cell><Data ss:Type="String">${escapeHtml(t(k))}</Data></Cell>
@@ -846,73 +906,88 @@ function exportJSON(scope = 'personal') {
   showToast('JSON backup downloaded', 'success');
 }
 
-function exportMarkdown(scope = 'personal') {
-  const { m, isAdminScope, rows, txns, tag } = getExportContext(scope);
-  let md = `# Isotope Mess — ${formatMonthLabel(state.activeMonth, state.lang)}\n\n`;
-  md += `**${t('totalBazar')}:** ${fmtMoney(m.totalBazar)} | **${t('totalMeals')}:** ${fmtMeals(m.totalMeals)} | **${t('mealRate')}:** ${fmtMoney(m.mealRate, true)} | **${t('totalSeatRent')}:** ${fmtMoney(m.totalSeatRent)}\n\n`;
-  md += `## ${t('utilityBills')}\n\n| ${t('item')} | ${t('total')} | ${t('perHead')} | ${t('status')} |\n|---|---:|---:|---|\n`;
-  for (const k of BILL_KEYS) {
-    md += `| ${t(k)} | ${isAdminScope ? fmtMoney(m.fixedCosts[k]) : '—'} | ${fmtMoney(m.perHead[k], true)} | ${isAdminScope ? (m.billStatus[k] ? t('billPaid') : t('billPending')) : '—'} |\n`;
+function exportMarkdown(scope = 'personal', fullYear = false) {
+  const keys = fullYear ? getYearMonthKeys() : [state.activeMonth];
+  const year = getYearFromKey(state.activeMonth);
+  const tag = (scope === 'admin' && state.isAdmin) ? 'Full_Mess' : 'Member';
+  let md = fullYear ? `# Isotope Mess — Full Year ${year}\n\n` : '';
+  for (const mk of keys) {
+    const { m, isAdminScope, rows, txns } = getMonthExportData(mk, scope);
+    md += `${fullYear ? '##' : '#'} Isotope Mess — ${formatMonthLabel(mk, state.lang)}\n\n`;
+    md += `**${t('totalBazar')}:** ${fmtMoney(m.totalBazar)} | **${t('totalMeals')}:** ${fmtMeals(m.totalMeals)} | **${t('mealRate')}:** ${fmtMoney(m.mealRate, true)} | **${t('totalSeatRent')}:** ${fmtMoney(m.totalSeatRent)}\n\n`;
+    md += `### ${t('utilityBills')}\n\n| ${t('item')} | ${t('total')} | ${t('perHead')} | ${t('status')} |\n|---|---:|---:|---|\n`;
+    for (const k of BILL_KEYS) {
+      md += `| ${t(k)} | ${isAdminScope ? fmtMoney(m.fixedCosts[k]) : '—'} | ${fmtMoney(m.perHead[k], true)} | ${isAdminScope ? (m.billStatus[k] ? t('billPaid') : t('billPending')) : '—'} |\n`;
+    }
+    md += `\n### ${t('memberSummary')}\n\n| ${t('memberName')} | ${t('meals')} | ${t('utility')} | ${t('seatRent')} | ${t('bazarDeposit')} | ${t('totalDeposit')} | ${t('netPayableWithRent')} |\n|---|---:|---:|---:|---:|---:|---:|\n`;
+    for (const r of rows) {
+      md += `| ${r.name} | ${fmtMeals(r.meals)} | ${fmtMoney(r.utilitiesPerHead, true)} | ${fmtMoney(r.rent)} | ${fmtMoney(r.bazar)} | ${fmtMoney(r.totalDeposit)} | ${fmtMoney(r.netWithRent, true)} |\n`;
+    }
+    md += `\n### ${t('transactions')}\n\n| ${t('date')} | ${t('memberName')} | ${t('note')} | ${t('amount')} |\n|---|---|---|---:|\n`;
+    for (const tx of txns) {
+      md += `| ${tx.date || ''} | ${tx.member} | ${tx.note || ''} | ${fmtMoney(tx.amount)} |\n`;
+    }
+    md += `\n---\n\n`;
   }
-  md += `\n## ${t('memberSummary')}\n\n| ${t('memberName')} | ${t('meals')} | ${t('utility')} | ${t('seatRent')} | ${t('bazarDeposit')} | ${t('totalDeposit')} | ${t('netPayableWithRent')} |\n|---|---:|---:|---:|---:|---:|---:|\n`;
-  for (const r of rows) {
-    md += `| ${r.name} | ${fmtMeals(r.meals)} | ${fmtMoney(r.utilitiesPerHead, true)} | ${fmtMoney(r.rent)} | ${fmtMoney(r.bazar)} | ${fmtMoney(r.totalDeposit)} | ${fmtMoney(r.netWithRent, true)} |\n`;
-  }
-  md += `\n## ${t('transactions')}\n\n| ${t('date')} | ${t('memberName')} | ${t('note')} | ${t('amount')} |\n|---|---|---|---:|\n`;
-  for (const tx of txns) {
-    md += `| ${tx.date || ''} | ${tx.member} | ${tx.note || ''} | ${fmtMoney(tx.amount)} |\n`;
-  }
-  downloadFile(`Isotope_Mess_${tag}_${state.activeMonth}.md`, md, 'text/markdown;charset=utf-8;');
+  const fname = fullYear ? `Isotope_Mess_${tag}_FullYear_${year}.md` : `Isotope_Mess_${tag}_${state.activeMonth}.md`;
+  downloadFile(fname, md, 'text/markdown;charset=utf-8;');
   showToast('Markdown downloaded', 'success');
 }
 
-function printReport(scope = 'personal') {
-  const { m, isAdminScope, sel, rows, txns } = getExportContext(scope);
+function printReport(scope = 'personal', fullYear = false) {
+  const keys = fullYear ? getYearMonthKeys() : [state.activeMonth];
+  const isAdminScope = scope === 'admin' && state.isAdmin;
   const orient = isAdminScope ? 'landscape' : 'portrait';
-  const monthLabel = formatMonthLabel(state.activeMonth, state.lang);
-  const title = isAdminScope
-    ? `Isotope Mess — ${monthLabel}`
-    : `${sel?.name || ''} — ${monthLabel}`;
+  const year = getYearFromKey(state.activeMonth);
+  const title = fullYear
+    ? `Isotope Mess — ${year}`
+    : (isAdminScope ? `Isotope Mess — ${formatMonthLabel(state.activeMonth, state.lang)}` : `${(state.members[0]?.name || '')} — ${formatMonthLabel(state.activeMonth, state.lang)}`);
 
-  const summaryTable = `
-    <h2>${escapeHtml(t('messSummary'))}</h2>
-    <table>
-      <thead><tr><th>${escapeHtml(t('item'))}</th><th class="r">${escapeHtml(t('total'))}</th><th class="r">${escapeHtml(t('perHead'))}</th><th class="r">${escapeHtml(t('status'))}</th></tr></thead>
-      <tbody>
-        <tr><td>${escapeHtml(t('totalBazar'))}</td><td class="r">${escapeHtml(fmtMoney(m.totalBazar))}</td><td class="r">${escapeHtml(t('mealRate'))}: ${escapeHtml(fmtMoney(m.mealRate, true))}</td><td class="r">—</td></tr>
-        <tr><td>${escapeHtml(t('totalMeals'))}</td><td class="r">${escapeHtml(fmtMeals(m.totalMeals))}</td><td class="r">${m.memberCount}</td><td class="r">—</td></tr>
-        ${BILL_KEYS.map(k => `<tr><td>${escapeHtml(t(k))}</td><td class="r">${escapeHtml(fmtMoney(m.fixedCosts[k]))}</td><td class="r">${escapeHtml(fmtMoney(m.perHead[k], true))}</td><td class="r">${escapeHtml(m.billStatus[k] ? t('billPaid') : t('billPending'))}</td></tr>`).join('')}
-        <tr class="tot"><td>${escapeHtml(t('utilityBills'))}</td><td class="r">${escapeHtml(fmtMoney(m.fixedTotal))}</td><td class="r">${escapeHtml(fmtMoney(m.utilitiesPerHead, true))}</td><td class="r">—</td></tr>
-      </tbody>
-    </table>`;
+  const sections = keys.map((mk, idx) => {
+    const { m, rows, txns } = getMonthExportData(mk, scope);
+    const monthLabel = formatMonthLabel(mk, state.lang);
+    const summaryTable = `
+      <h2>${escapeHtml(monthLabel)} — ${escapeHtml(t('messSummary'))}</h2>
+      <table>
+        <thead><tr><th>${escapeHtml(t('item'))}</th><th class="r">${escapeHtml(t('total'))}</th><th class="r">${escapeHtml(t('perHead'))}</th><th class="r">${escapeHtml(t('status'))}</th></tr></thead>
+        <tbody>
+          <tr><td>${escapeHtml(t('totalBazar'))}</td><td class="r">${escapeHtml(fmtMoney(m.totalBazar))}</td><td class="r">${escapeHtml(t('mealRate'))}: ${escapeHtml(fmtMoney(m.mealRate, true))}</td><td class="r">—</td></tr>
+          <tr><td>${escapeHtml(t('totalMeals'))}</td><td class="r">${escapeHtml(fmtMeals(m.totalMeals))}</td><td class="r">${m.memberCount}</td><td class="r">—</td></tr>
+          ${BILL_KEYS.map(k => `<tr><td>${escapeHtml(t(k))}</td><td class="r">${escapeHtml(fmtMoney(m.fixedCosts[k]))}</td><td class="r">${escapeHtml(fmtMoney(m.perHead[k], true))}</td><td class="r">${escapeHtml(m.billStatus[k] ? t('billPaid') : t('billPending'))}</td></tr>`).join('')}
+          <tr class="tot"><td>${escapeHtml(t('utilityBills'))}</td><td class="r">${escapeHtml(fmtMoney(m.fixedTotal))}</td><td class="r">${escapeHtml(fmtMoney(m.utilitiesPerHead, true))}</td><td class="r">—</td></tr>
+        </tbody>
+      </table>`;
 
-  const memberTable = `
-    <h2>${escapeHtml(t('memberSummary'))}</h2>
-    <table>
-      <thead><tr>
-        <th>${escapeHtml(t('memberName'))}</th><th class="r">${escapeHtml(t('meals'))}</th><th class="r">${escapeHtml(t('utility'))}</th>
-        <th class="r">${escapeHtml(t('prevBalance'))}</th><th class="r">${escapeHtml(t('seatRent'))}</th><th class="r">${escapeHtml(t('bazarDeposit'))}</th>
-        <th class="r">${escapeHtml(t('totalDeposit'))}</th><th class="r">${escapeHtml(t('netPayableWithRent'))}</th>
-      </tr></thead>
-      <tbody>
-        ${rows.map(r => `<tr>
-          <td>${escapeHtml(r.name)}</td><td class="r">${escapeHtml(fmtMeals(r.meals))} (${escapeHtml(fmtMoney(r.mealCost, true))})</td>
-          <td class="r">${escapeHtml(fmtMoney(r.utilitiesPerHead, true))}</td><td class="r">${escapeHtml(fmtMoney(r.prevAdj, true))}</td>
-          <td class="r">${escapeHtml(fmtMoney(r.rent))}</td><td class="r">${escapeHtml(fmtMoney(r.bazar))}</td>
-          <td class="r">${escapeHtml(fmtMoney(r.totalDeposit))}</td><td class="r"><strong>${escapeHtml(fmtMoney(r.netWithRent, true))}</strong></td>
-        </tr>`).join('')}
-      </tbody>
-    </table>`;
+    const memberTable = `
+      <h3>${escapeHtml(t('memberSummary'))}</h3>
+      <table>
+        <thead><tr>
+          <th>${escapeHtml(t('memberName'))}</th><th class="r">${escapeHtml(t('meals'))}</th><th class="r">${escapeHtml(t('utility'))}</th>
+          <th class="r">${escapeHtml(t('prevBalance'))}</th><th class="r">${escapeHtml(t('seatRent'))}</th><th class="r">${escapeHtml(t('bazarDeposit'))}</th>
+          <th class="r">${escapeHtml(t('totalDeposit'))}</th><th class="r">${escapeHtml(t('netPayableWithRent'))}</th>
+        </tr></thead>
+        <tbody>
+          ${rows.map(r => `<tr>
+            <td>${escapeHtml(r.name)}</td><td class="r">${escapeHtml(fmtMeals(r.meals))} (${escapeHtml(fmtMoney(r.mealCost, true))})</td>
+            <td class="r">${escapeHtml(fmtMoney(r.utilitiesPerHead, true))}</td><td class="r">${escapeHtml(fmtMoney(r.prevAdj, true))}</td>
+            <td class="r">${escapeHtml(fmtMoney(r.rent))}</td><td class="r">${escapeHtml(fmtMoney(r.bazar))}</td>
+            <td class="r">${escapeHtml(fmtMoney(r.totalDeposit))}</td><td class="r"><strong>${escapeHtml(fmtMoney(r.netWithRent, true))}</strong></td>
+          </tr>`).join('')}
+        </tbody>
+      </table>`;
 
-  const txnTable = `
-    <h2>${escapeHtml(t('transactions'))}</h2>
-    <table>
-      <thead><tr><th>${escapeHtml(t('date'))}</th>${isAdminScope ? `<th>${escapeHtml(t('memberName'))}</th>` : ''}<th>${escapeHtml(t('note'))}</th><th class="r">${escapeHtml(t('amount'))}</th></tr></thead>
-      <tbody>
-        ${txns.length === 0 ? `<tr><td colspan="${isAdminScope ? 4 : 3}">${escapeHtml(t('noTxns'))}</td></tr>`
-          : txns.map(tx => `<tr><td>${escapeHtml(tx.date || '')}</td>${isAdminScope ? `<td>${escapeHtml(tx.member || '')}</td>` : ''}<td>${escapeHtml(tx.note || '')}</td><td class="r">${escapeHtml(fmtMoney(tx.amount))}</td></tr>`).join('')}
-      </tbody>
-    </table>`;
+    const txnTable = `
+      <h3>${escapeHtml(t('transactions'))}</h3>
+      <table>
+        <thead><tr><th>${escapeHtml(t('date'))}</th>${isAdminScope ? `<th>${escapeHtml(t('memberName'))}</th>` : ''}<th>${escapeHtml(t('note'))}</th><th class="r">${escapeHtml(t('amount'))}</th></tr></thead>
+        <tbody>
+          ${txns.length === 0 ? `<tr><td colspan="${isAdminScope ? 4 : 3}">${escapeHtml(t('noTxns'))}</td></tr>`
+            : txns.map(tx => `<tr><td>${escapeHtml(tx.date || '')}</td>${isAdminScope ? `<td>${escapeHtml(tx.member || '')}</td>` : ''}<td>${escapeHtml(tx.note || '')}</td><td class="r">${escapeHtml(fmtMoney(tx.amount))}</td></tr>`).join('')}
+        </tbody>
+      </table>`;
+
+    return `<section class="${idx > 0 ? 'page-brk' : ''}">${summaryTable}${memberTable}${txnTable}</section>`;
+  }).join('');
 
   const html = `<!DOCTYPE html><html lang="${state.lang}"><head><meta charset="utf-8"><title>${escapeHtml(title)}</title>
     <style>
@@ -922,7 +997,9 @@ function printReport(scope = 'personal') {
       .brand { display: flex; align-items: center; gap: 10px; }
       .brand img { width: 28px; height: 28px; }
       h1 { font-size: 18px; margin: 0; }
-      h2 { font-size: 13px; margin: 18px 0 8px; color: #141F2C; }
+      h2 { font-size: 14px; margin: 16px 0 8px; color: #141F2C; }
+      h3 { font-size: 12px; margin: 12px 0 6px; color: #334155; }
+      .page-brk { page-break-before: always; }
       table { width: 100%; border-collapse: collapse; margin-bottom: 10px; }
       th, td { border: 1px solid #cbd5e1; padding: 6px 8px; text-align: left; }
       th { background: #f1f5f9; font-weight: 600; }
@@ -930,7 +1007,7 @@ function printReport(scope = 'personal') {
       .tot td { background: #f8fafc; font-weight: 700; }
     </style></head><body>
     <div class="hdr"><div class="brand"><img src="${location.origin}/assets/isotope-mark.svg" alt=""><div><h1>Isotope Mess</h1><div>${escapeHtml(title)}</div></div></div><div>${escapeHtml(new Date().toLocaleDateString('en-GB'))}</div></div>
-    ${summaryTable}${memberTable}${txnTable}
+    ${sections}
     <script>window.onload = () => { window.print(); };</script>
   </body></html>`;
 
@@ -1003,11 +1080,17 @@ document.addEventListener('click', async (e) => {
   else if (action === 'select-month') switchMonth(actionEl.getAttribute('data-month'));
   else if (action === 'open-notices') openNoticesSheet();
   else if (action === 'open-other-reason') openOtherReasonSheet(actionEl.getAttribute('data-amount'));
-  else if (action === 'open-calc-breakdown') openCalcBreakdownSheet();
+  else if (action === 'open-calc-breakdown') { calcNavStack = []; openCalcBreakdownSheet(); }
   else if (action === 'open-util-detail') openUtilityBreakdownSheet(actionEl.getAttribute('data-month') || state.activeMonth);
   else if (action === 'open-other-from-calc') openOtherReasonSheet(actionEl.getAttribute('data-amount'), actionEl.getAttribute('data-month') || state.activeMonth);
-  else if (action === 'open-prev-calc') openCalcBreakdownSheet(actionEl.getAttribute('data-prev'), actionEl.getAttribute('data-return'));
-  else if (action === 'back-to-calc') openCalcBreakdownSheet(actionEl.getAttribute('data-month') || state.activeMonth);
+  else if (action === 'open-prev-calc') {
+    calcNavStack.push(actionEl.getAttribute('data-return') || state.activeMonth);
+    openCalcBreakdownSheet(actionEl.getAttribute('data-prev'));
+  } else if (action === 'back-to-calc') {
+    const explicitMonth = actionEl.getAttribute('data-month');
+    if (explicitMonth) openCalcBreakdownSheet(explicitMonth);
+    else openCalcBreakdownSheet(calcNavStack.pop() || state.activeMonth);
+  }
   else if (action === 'go-my-txns') {
     const name = actionEl.getAttribute('data-name') || '';
     setTxnFilter(name);
@@ -1158,11 +1241,11 @@ document.addEventListener('click', async (e) => {
       state.notices = state.notices.filter(n => String(n.id) !== String(id));
       await commitSave(false);
     }, true);
-  } else if (action === 'export-csv') { closeSheet(); exportCSV(actionEl.getAttribute('data-scope') || 'personal'); }
-  else if (action === 'export-excel') { closeSheet(); exportExcel(actionEl.getAttribute('data-scope') || 'personal'); }
+  } else if (action === 'export-csv') { closeSheet(); exportCSV(actionEl.getAttribute('data-scope') || 'personal', actionEl.getAttribute('data-full-year') === 'true'); }
+  else if (action === 'export-excel') { closeSheet(); exportExcel(actionEl.getAttribute('data-scope') || 'personal', actionEl.getAttribute('data-full-year') === 'true'); }
   else if (action === 'export-json') { closeSheet(); exportJSON(actionEl.getAttribute('data-scope') || 'personal'); }
-  else if (action === 'export-md') { closeSheet(); exportMarkdown(actionEl.getAttribute('data-scope') || 'personal'); }
-  else if (action === 'print-pdf') { closeSheet(); printReport(actionEl.getAttribute('data-scope') || 'personal'); }
+  else if (action === 'export-md') { closeSheet(); exportMarkdown(actionEl.getAttribute('data-scope') || 'personal', actionEl.getAttribute('data-full-year') === 'true'); }
+  else if (action === 'print-pdf') { closeSheet(); printReport(actionEl.getAttribute('data-scope') || 'personal', actionEl.getAttribute('data-full-year') === 'true'); }
   else if (action === 'open-reset-year') openResetYearSheet();
   else if (action === 'toggle-dev-mode') {
     if (isLocalDevHost()) return;
@@ -1496,27 +1579,42 @@ function openWinnerSheet(entry, idx) {
   const prevCount = (state.wheelHistory || []).filter(h => h.purpose === purpose).length;
   const rank = prevCount + 1;
   const totalForDraw = Math.max(rank, Number(wheelState.totalDrawMembers) || wheelState.entries.length || 1);
-  const days = (wheelState.purposeKey === 'bazar' && wheelState.targetMonth)
+  const isCustomBazar = wheelState.purposeKey === 'bazar' && wheelState.dayMode === 'custom';
+  const maxDays = getDaysInMonth(wheelState.targetMonth || state.activeMonth);
+  const autoDays = (wheelState.purposeKey === 'bazar' && wheelState.targetMonth)
     ? computeBazarDaysForRank(rank, totalForDraw, wheelState.targetMonth)
     : null;
+  const days = isCustomBazar ? null : autoDays;
 
   state.wheelHistory = Array.isArray(state.wheelHistory) ? state.wheelHistory : [];
-  state.wheelHistory.push({
+  const rec = {
     id: String(Date.now()),
     purpose,
     winner: entry.name,
     rank,
     days,
     date: new Date().toLocaleString('en-GB'),
-  });
+  };
+  state.wheelHistory.push(rec);
   saveAllToFirestore({ includeConfig: true }).catch(() => {});
+
+  const dayGridHtml = isCustomBazar ? `
+    <div class="field-group" style="width:100%;text-align:left;margin-top:var(--space-2);">
+      <label class="field-label">${escapeHtml(t('pickDayCount'))}</label>
+      <div class="cal-grid" style="grid-template-columns:repeat(7,1fr);gap:4px;">
+        ${Array.from({ length: maxDays }, (_, i) => i + 1).map(d => `
+          <button type="button" class="cal-day iso-act" data-action="wheel-custom-day-pick" data-rec-id="${escapeHtml(rec.id)}" data-days="${d}">${d}</button>`).join('')}
+      </div>
+    </div>` : '';
 
   openSheet(`
     <div style="text-align:center;display:flex;flex-direction:column;align-items:center;gap:var(--space-3);padding-block:var(--space-3);">
       <span class="state-pill state-pill--paid">#${rank} · ${escapeHtml(purpose)}</span>
       <div class="iso-avatar iso-avatar--lg" style="width:4rem;height:4rem;font-size:1.75rem;">${escapeHtml(entry.name.charAt(0).toUpperCase())}</div>
       <h2 class="t-title-lg" style="margin:0;font-size:1.75rem;">${escapeHtml(entry.name)}</h2>
-      ${days !== null ? `<div class="t-title-md num" style="color:var(--brand-secondary);">${days} ${escapeHtml(t('daysUnit'))}</div>` : ''}
+      ${autoDays !== null && !isCustomBazar ? `<div class="t-title-md num" style="color:var(--brand-secondary);">${autoDays} ${escapeHtml(t('daysUnit'))}</div>` : ''}
+      ${isCustomBazar ? `<div id="wheelCustomDayLbl" class="t-title-md num" style="color:var(--brand-secondary);">—</div>` : ''}
+      ${dayGridHtml}
     </div>
     <div class="modal-actions" style="justify-content:center;">
       <button type="button" class="iso-btn iso-btn--secondary iso-act" data-action="wheel-keep">${escapeHtml(t('keepBtn'))}</button>
@@ -1668,9 +1766,39 @@ document.addEventListener('click', async (e) => {
   } else if (act === 'wheel-purpose-pick') {
     wheelState.purposeKey = el.getAttribute('data-key') || 'bazar';
     renderMainView();
+  } else if (act === 'wheel-day-mode-pick') {
+    wheelState.dayMode = el.getAttribute('data-mode') || 'auto';
+    renderMainView();
+  } else if (act === 'wheel-custom-day-pick') {
+    const recId = el.getAttribute('data-rec-id');
+    const days = parseInt(el.getAttribute('data-days'), 10);
+    const rec = (state.wheelHistory || []).find(h => String(h.id) === String(recId));
+    if (rec && Number.isFinite(days)) {
+      rec.days = days;
+      saveAllToFirestore({ includeConfig: true }).catch(() => {});
+      const lbl = document.getElementById('wheelCustomDayLbl');
+      if (lbl) lbl.textContent = `${days} ${t('daysUnit')}`;
+      el.closest('.cal-grid')?.querySelectorAll('.cal-day').forEach(b => b.classList.remove('is-selected'));
+      el.classList.add('is-selected');
+    }
+  } else if (act === 'wheel-finish-to-history') {
+    wheelState.activeDraw = false;
+    wheelState.completed = false;
+    wheelState.stage = 'history';
+    resetWheelEntriesToMembers();
+    renderMainView();
+  } else if (act === 'wheel-restart-draw') {
+    const purpose = wheelState.purpose || t('luckyWheel');
+    state.wheelHistory = (state.wheelHistory || []).filter(h => h.purpose !== purpose);
+    saveAllToFirestore({ includeConfig: true }).catch(() => {});
+    resetWheelEntriesToMembers();
+    wheelState.completed = false;
+    wheelState.totalDrawMembers = wheelState.entries.length;
+    renderMainView();
   } else if (act === 'wheel-finish-draw') {
     openConfirmSheet(t('confirmActionTitle'), t('finishDrawBtn') + '?', () => {
       wheelState.activeDraw = false;
+      wheelState.completed = false;
       wheelState.stage = 'setup';
       resetWheelEntriesToMembers();
       renderMainView();
@@ -1684,6 +1812,27 @@ document.addEventListener('click', async (e) => {
     const idx = parseInt(el.getAttribute('data-idx'), 10);
     if (Number.isFinite(idx)) {
       wheelState.entries.splice(idx, 1);
+    }
+    if (wheelState.entries.length === 1) {
+      const last = wheelState.entries[0];
+      const purpose = wheelState.purpose || t('luckyWheel');
+      const prevCount = (state.wheelHistory || []).filter(h => h.purpose === purpose).length;
+      const rank = prevCount + 1;
+      const totalForDraw = Math.max(rank, Number(wheelState.totalDrawMembers) || rank);
+      const days = (wheelState.purposeKey === 'bazar' && wheelState.dayMode !== 'custom' && wheelState.targetMonth)
+        ? computeBazarDaysForRank(rank, totalForDraw, wheelState.targetMonth)
+        : null;
+      state.wheelHistory = Array.isArray(state.wheelHistory) ? state.wheelHistory : [];
+      state.wheelHistory.push({
+        id: String(Date.now() + 1),
+        purpose,
+        winner: last.name,
+        rank,
+        days,
+        date: new Date().toLocaleString('en-GB'),
+      });
+      saveAllToFirestore({ includeConfig: true }).catch(() => {});
+      wheelState.completed = true;
     }
     closeSheet();
     renderMainView();
@@ -1790,6 +1939,8 @@ document.addEventListener('submit', async (e) => {
     } else {
       wheelState.purpose = sanitizeText(fd.get('purpose'), 80) || t('purposeOther');
     }
+    wheelState.dayMode = String(fd.get('dayMode') || 'auto');
+    wheelState.completed = false;
     wheelState.durationSec = Math.max(2, Math.min(15, Number(fd.get('durationSec')) || 5));
     wheelState.totalDrawMembers = wheelState.entries.length;
     wheelState.activeDraw = true;

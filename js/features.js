@@ -25,9 +25,11 @@ export function toggleContactExpand(id) {
 export const wheelState = {
   stage: 'setup',        // 'setup' | 'wheel' | 'history'
   activeDraw: false,     // stays true until admin clicks Finish (সমাপ্ত)
+  completed: false,      // true when only 1 member remains & auto-recorded
   purposeKey: 'bazar',   // 'bazar' | 'clean' | 'other'
   purpose: '',
   targetMonth: '',       // e.g. '2027-01' for bazar day split
+  dayMode: 'auto',       // 'auto' | 'custom'
   totalDrawMembers: 0,
   durationSec: 5,
   showRatio: false,
@@ -311,6 +313,14 @@ export function renderWheelView() {
 
           ${pKey === 'bazar' ? `
             <div class="field-group">
+              <label class="field-label">${escapeHtml(t('drawDayMode'))}</label>
+              <div class="iso-seg">
+                <button type="button" data-action="wheel-day-mode-pick" data-mode="auto" aria-pressed="${wheelState.dayMode !== 'custom'}">${escapeHtml(t('modeAuto'))}</button>
+                <button type="button" data-action="wheel-day-mode-pick" data-mode="custom" aria-pressed="${wheelState.dayMode === 'custom'}">${escapeHtml(t('modeCustom'))}</button>
+              </div>
+              <input type="hidden" name="dayMode" value="${escapeHtml(wheelState.dayMode || 'auto')}">
+            </div>
+            <div class="field-group">
               <label class="field-label" for="whTargetMonth">${escapeHtml(t('targetMonthLabel'))}</label>
               <select id="whTargetMonth" name="targetMonth" class="iso-field">
                 ${months.map((k, idx) => `<option value="${k}" ${k === targetMonth ? 'selected' : ''}>${monthNames[idx]} ${year} (${getDaysInMonth(k)} ${escapeHtml(t('daysUnit'))})</option>`).join('')}
@@ -375,6 +385,16 @@ export function renderWheelView() {
   return `
     <section class="stack-section">
       ${navBar}
+      ${wheelState.completed ? `
+        <div class="iso-card stack" style="border-color:var(--status-paid-fg);background:var(--status-paid-bg);">
+          <div class="row-between">
+            <h2 class="t-title-md" style="margin:0;color:var(--status-paid-fg);">${escapeHtml(t('drawCompletedTitle'))}</h2>
+            <div class="row-inline">
+              <button type="button" class="iso-btn iso-btn--secondary iso-act" style="min-height:2.25rem;padding:0 var(--space-3);font:var(--label);" data-action="wheel-restart-draw">${escapeHtml(t('restartDrawBtn'))}</button>
+              <button type="button" class="iso-btn iso-btn--primary iso-act" style="min-height:2.25rem;padding:0 var(--space-3);font:var(--label);" data-action="wheel-finish-to-history">${escapeHtml(t('finishDrawBtn'))}</button>
+            </div>
+          </div>
+        </div>` : ''}
       <div class="wheel-layout">
         <div class="iso-card wheel-stage">
           <div class="row-between" style="width:100%;">
