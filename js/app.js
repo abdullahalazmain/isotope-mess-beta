@@ -23,7 +23,8 @@ import {
   state, syncMembersForMonth,
 } from './store.js';
 import {
-  drawLuckyWheel, resetWheelEntriesToMembers, resetWheelRatios,
+  computeBazarDaysForRank, drawLuckyWheel, getDaysInMonth,
+  resetWheelEntriesToMembers, resetWheelRatios,
   setWheelEntryRatio, spinLuckyWheel, toggleContactExpand, wheelState,
 } from './features.js';
 import {
@@ -51,11 +52,14 @@ function openConfirmSheet(title, message, onConfirm, isDanger = false) {
     </div>`);
 }
 
-function openOtherReasonSheet(amount = 0) {
+function openOtherReasonSheet(amount = 0, returnToCalcMonth = null) {
   const label = state.customAdjLabel || t('otherLabel');
   openSheet(`
     <div class="modal-head">
-      <h2 class="t-title-lg" style="margin:0;">${escapeHtml(t('otherReasonTitle'))}</h2>
+      <div class="row-inline">
+        ${returnToCalcMonth ? `<button type="button" class="iso-icon-btn iso-act" style="width:2.25rem;height:2.25rem;" data-action="back-to-calc" data-month="${escapeHtml(returnToCalcMonth)}" aria-label="${escapeHtml(t('backBtn'))}">${icon('chevLeft', 'icon-sm')}</button>` : ''}
+        <h2 class="t-title-lg" style="margin:0;">${escapeHtml(t('otherReasonTitle'))}</h2>
+      </div>
       <button type="button" class="iso-icon-btn iso-act" data-action="close-modal" aria-label="${escapeHtml(t('close'))}">${icon('x')}</button>
     </div>
     <div class="list-group">
@@ -63,6 +67,35 @@ function openOtherReasonSheet(amount = 0) {
         ${cellGlyph(2, 'k-utility')}
         <div class="row-title">${escapeHtml(label)}</div>
         <div class="t-amount num">${escapeHtml(fmtMoney(Number(amount || 0), true))}</div>
+      </div>
+    </div>`);
+}
+
+function openUtilityBreakdownSheet(monthKey = state.activeMonth) {
+  const mDoc = state.months[monthKey] || { fixedCosts: state.fixedCosts, billStatus: state.billStatus, members: state.members, transactions: state.transactions };
+  const m = computeMonthMetrics(mDoc);
+  openSheet(`
+    <div class="modal-head">
+      <div class="row-inline">
+        <button type="button" class="iso-icon-btn iso-act" style="width:2.25rem;height:2.25rem;" data-action="back-to-calc" data-month="${escapeHtml(monthKey)}" aria-label="${escapeHtml(t('backBtn'))}">${icon('chevLeft', 'icon-sm')}</button>
+        <h2 class="t-title-lg" style="margin:0;">${escapeHtml(t('utilityBills'))}</h2>
+      </div>
+      <button type="button" class="iso-icon-btn iso-act" data-action="close-modal" aria-label="${escapeHtml(t('close'))}">${icon('x')}</button>
+    </div>
+    <div class="list-group">
+      ${BILL_KEYS.map(k => `
+        <div class="iso-row">
+          ${cellGlyph(2, 'k-utility')}
+          <div style="min-width:0;">
+            <div class="row-title truncate">${escapeHtml(t(k))}</div>
+            <div class="row-sub num">${escapeHtml(t('total'))}: ${escapeHtml(fmtMoney(m.fixedCosts[k]))}</div>
+          </div>
+          <div class="t-amount num">${escapeHtml(fmtMoney(m.perHead[k], true))}</div>
+        </div>`).join('')}
+      <div class="iso-row" style="background:var(--bg-surface-subtle);">
+        ${cellGlyph(2, 'k-utility')}
+        <div class="row-title" style="font-weight:var(--weight-bold);">${escapeHtml(t('perHead'))} ${escapeHtml(t('total'))}</div>
+        <div class="t-title-md num">${escapeHtml(fmtMoney(m.utilitiesPerHead, true))}</div>
       </div>
     </div>`);
 }
@@ -90,15 +123,21 @@ function openAdminTabPicker() {
     </div>`);
 }
 
-function openCalcBreakdownSheet() {
-  const m = computeMonthMetrics({
-    fixedCosts: state.fixedCosts, billStatus: state.billStatus,
-    members: state.members, transactions: state.transactions,
-  });
+function openCalcBreakdownSheet(monthKey = state.activeMonth, returnToMonth = null) {
+  const isCurrent = monthKey === state.activeMonth;
+  const mDoc = isCurrent
+    ? { fixedCosts: state.fixedCosts, billStatus: state.billStatus, members: state.members, transactions: state.transactions }
+    : (state.months[monthKey] || null);
+  if (!mDoc) return;
+
+  const m = computeMonthMetrics(mDoc);
   const sel = state.members.find(x => x.id === state.currentUserId || normalizeName(x.name) === normalizeName(state.currentUserId)) || state.members[0];
-  const me = m.memberRows.find(r => r.id === sel?.id || normalizeName(r.name) === normalizeName(sel?.name));
+  const me = m.memberRows.find(r => (sel && (r.id === sel.id || normalizeName(r.name) === normalizeName(sel.name)))) || m.memberRows[0];
   if (!me) return;
 
+  const isJan = monthKey.endsWith('-01');
+  const [yStr, moStr] = monthKey.split('-');
+  const prevMonthKey = isJan ? null : `${yStr}-${String(parseInt(moStr, 10) - 1).padStart(2, '0')}`;
   const net = me.netWithRent;
   const finalLabel = net > 0.005 ? `${t('netPayableWithRent')} (${t('due')})`
     : net < -0.005 ? `${t('netPayableWithRent')} (${t('credit')})`
@@ -106,7 +145,13 @@ function openCalcBreakdownSheet() {
 
   openSheet(`
     <div class="modal-head">
-      <h2 class="t-title-lg" style="margin:0;">${escapeHtml(t('calcBreakdownTitle'))}</h2>
+      <div class="row-inline">
+        ${returnToMonth ? `<button type="button" class="iso-icon-btn iso-act" style="width:2.25rem;height:2.25rem;" data-action="back-to-calc" data-month="${escapeHtml(returnToMonth)}" aria-label="${escapeHtml(t('backBtn'))}">${icon('chevLeft', 'icon-sm')}</button>` : ''}
+        <div>
+          <h2 class="t-title-lg" style="margin:0;">${escapeHtml(t('calcBreakdownTitle'))}</h2>
+          <div class="t-caption muted">${escapeHtml(formatMonthLabel(monthKey, state.lang))}</div>
+        </div>
+      </div>
       <button type="button" class="iso-icon-btn iso-act" data-action="close-modal" aria-label="${escapeHtml(t('close'))}">${icon('x')}</button>
     </div>
     <div class="calc-step-list">
@@ -124,21 +169,26 @@ function openCalcBreakdownSheet() {
         </div>
         <span class="t-amount num">${escapeHtml(fmtMoney(me.mealCost, true))}</span>
       </div>
-      <div class="calc-step calc-step--op-add">
+      <button type="button" class="calc-step calc-step--op-add iso-act" style="border:0;width:100%;text-align:left;cursor:pointer;" data-action="open-util-detail" data-month="${escapeHtml(monthKey)}">
         <div class="calc-step-label">
-          <span class="t-label">+ ${escapeHtml(t('utility'))}</span>
+          <span class="t-label row-inline" style="gap:2px;">+ ${escapeHtml(t('utility'))}${icon('chevRight', 'icon-xs')}</span>
           <span class="calc-step-sub num">${escapeHtml(fmtMoney(m.fixedTotal))} ÷ ${m.memberCount}</span>
         </div>
         <span class="t-amount num">${escapeHtml(fmtMoney(me.utilitiesPerHead, true))}</span>
-      </div>
-      <div class="calc-step calc-step--op-add">
-        <div class="calc-step-label"><span class="t-label">+ ${escapeHtml(t('otherLabel'))}</span></div>
+      </button>
+      <button type="button" class="calc-step calc-step--op-add iso-act" style="border:0;width:100%;text-align:left;cursor:pointer;" data-action="open-other-from-calc" data-amount="${me.fridgeAdj}" data-month="${escapeHtml(monthKey)}">
+        <div class="calc-step-label"><span class="t-label row-inline" style="gap:2px;">+ ${escapeHtml(t('otherLabel'))}${icon('chevRight', 'icon-xs')}</span></div>
         <span class="t-amount num">${escapeHtml(fmtMoney(me.fridgeAdj, true))}</span>
-      </div>
-      <div class="calc-step calc-step--op-add">
-        <div class="calc-step-label"><span class="t-label">+ ${escapeHtml(t('prevBalance'))}</span></div>
-        <span class="t-amount num">${escapeHtml(fmtMoney(me.prevAdj, true))}</span>
-      </div>
+      </button>
+      ${prevMonthKey ? `
+        <button type="button" class="calc-step calc-step--op-add iso-act" style="border:0;width:100%;text-align:left;cursor:pointer;" data-action="open-prev-calc" data-prev="${escapeHtml(prevMonthKey)}" data-return="${escapeHtml(monthKey)}">
+          <div class="calc-step-label"><span class="t-label row-inline" style="gap:2px;">+ ${escapeHtml(t('prevBalance'))}${icon('chevRight', 'icon-xs')}</span></div>
+          <span class="t-amount num">${escapeHtml(fmtMoney(me.prevAdj, true))}</span>
+        </button>` : `
+        <div class="calc-step calc-step--op-add">
+          <div class="calc-step-label"><span class="t-label">+ ${escapeHtml(t('prevBalance'))}</span></div>
+          <span class="t-amount num">${escapeHtml(fmtMoney(me.prevAdj, true))}</span>
+        </div>`}
       <div class="calc-step calc-step--op-add">
         <div class="calc-step-label"><span class="t-label">+ ${escapeHtml(t('seatRent'))}</span></div>
         <span class="t-amount num">${escapeHtml(fmtMoney(me.rent))}</span>
@@ -147,10 +197,10 @@ function openCalcBreakdownSheet() {
         <div class="calc-step-label"><span class="t-label">− ${escapeHtml(t('yourBazar'))}</span></div>
         <span class="t-amount num">−${escapeHtml(fmtMoney(me.bazar))}</span>
       </div>
-      <div class="calc-step calc-step--op-sub">
-        <div class="calc-step-label"><span class="t-label">− ${escapeHtml(t('totalDeposit'))}</span></div>
+      <button type="button" class="calc-step calc-step--op-sub iso-act" style="border:0;width:100%;text-align:left;cursor:pointer;" data-action="go-my-txns" data-name="${escapeHtml(me.name)}">
+        <div class="calc-step-label"><span class="t-label row-inline" style="gap:2px;">− ${escapeHtml(t('totalDeposit'))}${icon('chevRight', 'icon-xs')}</span></div>
         <span class="t-amount num">−${escapeHtml(fmtMoney(me.totalDeposit))}</span>
-      </div>
+      </button>
       <div class="calc-step calc-step--total">
         <span class="t-label">${escapeHtml(finalLabel)}</span>
         <span class="t-kpi num">${escapeHtml(fmtMoney(Math.abs(net), true))}</span>
@@ -261,7 +311,7 @@ function openMoreDrawer() {
             <button type="button" class="iso-row iso-act" style="width:100%;border:0;text-align:left;cursor:pointer;" data-action="open-export-sheet" data-scope="personal">
               ${icon('download', 'icon-sm')}
               <div>
-                <div class="row-title">${escapeHtml(t('chooseFormat'))}</div>
+                <div class="row-title">${escapeHtml(t('saveDataBtn'))}</div>
                 <div class="row-sub">${escapeHtml(t('personalExportHint'))}</div>
               </div>
               ${icon('chevRight', 'icon-xs')}
@@ -854,15 +904,15 @@ function printReport(scope = 'personal') {
       </tbody>
     </table>`;
 
-  const txnTable = !isAdminScope ? `
+  const txnTable = `
     <h2>${escapeHtml(t('transactions'))}</h2>
     <table>
-      <thead><tr><th>${escapeHtml(t('date'))}</th><th>${escapeHtml(t('note'))}</th><th class="r">${escapeHtml(t('amount'))}</th></tr></thead>
+      <thead><tr><th>${escapeHtml(t('date'))}</th>${isAdminScope ? `<th>${escapeHtml(t('memberName'))}</th>` : ''}<th>${escapeHtml(t('note'))}</th><th class="r">${escapeHtml(t('amount'))}</th></tr></thead>
       <tbody>
-        ${txns.length === 0 ? `<tr><td colspan="3">${escapeHtml(t('noTxns'))}</td></tr>`
-          : txns.map(tx => `<tr><td>${escapeHtml(tx.date || '')}</td><td>${escapeHtml(tx.note || '')}</td><td class="r">${escapeHtml(fmtMoney(tx.amount))}</td></tr>`).join('')}
+        ${txns.length === 0 ? `<tr><td colspan="${isAdminScope ? 4 : 3}">${escapeHtml(t('noTxns'))}</td></tr>`
+          : txns.map(tx => `<tr><td>${escapeHtml(tx.date || '')}</td>${isAdminScope ? `<td>${escapeHtml(tx.member || '')}</td>` : ''}<td>${escapeHtml(tx.note || '')}</td><td class="r">${escapeHtml(fmtMoney(tx.amount))}</td></tr>`).join('')}
       </tbody>
-    </table>` : '';
+    </table>`;
 
   const html = `<!DOCTYPE html><html lang="${state.lang}"><head><meta charset="utf-8"><title>${escapeHtml(title)}</title>
     <style>
@@ -954,6 +1004,18 @@ document.addEventListener('click', async (e) => {
   else if (action === 'open-notices') openNoticesSheet();
   else if (action === 'open-other-reason') openOtherReasonSheet(actionEl.getAttribute('data-amount'));
   else if (action === 'open-calc-breakdown') openCalcBreakdownSheet();
+  else if (action === 'open-util-detail') openUtilityBreakdownSheet(actionEl.getAttribute('data-month') || state.activeMonth);
+  else if (action === 'open-other-from-calc') openOtherReasonSheet(actionEl.getAttribute('data-amount'), actionEl.getAttribute('data-month') || state.activeMonth);
+  else if (action === 'open-prev-calc') openCalcBreakdownSheet(actionEl.getAttribute('data-prev'), actionEl.getAttribute('data-return'));
+  else if (action === 'back-to-calc') openCalcBreakdownSheet(actionEl.getAttribute('data-month') || state.activeMonth);
+  else if (action === 'go-my-txns') {
+    const name = actionEl.getAttribute('data-name') || '';
+    setTxnFilter(name);
+    closeSheet();
+    state.activeTab = 'txns';
+    renderMainView();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
   else if (action === 'open-admin-tab-picker') openAdminTabPicker();
   else if (action === 'pick-admin-tab') {
     setAdminTab(actionEl.getAttribute('data-tab'));
@@ -1433,6 +1495,10 @@ function openWinnerSheet(entry, idx) {
   const purpose = wheelState.purpose || t('luckyWheel');
   const prevCount = (state.wheelHistory || []).filter(h => h.purpose === purpose).length;
   const rank = prevCount + 1;
+  const totalForDraw = Math.max(rank, Number(wheelState.totalDrawMembers) || wheelState.entries.length || 1);
+  const days = (wheelState.purposeKey === 'bazar' && wheelState.targetMonth)
+    ? computeBazarDaysForRank(rank, totalForDraw, wheelState.targetMonth)
+    : null;
 
   state.wheelHistory = Array.isArray(state.wheelHistory) ? state.wheelHistory : [];
   state.wheelHistory.push({
@@ -1440,6 +1506,7 @@ function openWinnerSheet(entry, idx) {
     purpose,
     winner: entry.name,
     rank,
+    days,
     date: new Date().toLocaleString('en-GB'),
   });
   saveAllToFirestore({ includeConfig: true }).catch(() => {});
@@ -1449,6 +1516,7 @@ function openWinnerSheet(entry, idx) {
       <span class="state-pill state-pill--paid">#${rank} · ${escapeHtml(purpose)}</span>
       <div class="iso-avatar iso-avatar--lg" style="width:4rem;height:4rem;font-size:1.75rem;">${escapeHtml(entry.name.charAt(0).toUpperCase())}</div>
       <h2 class="t-title-lg" style="margin:0;font-size:1.75rem;">${escapeHtml(entry.name)}</h2>
+      ${days !== null ? `<div class="t-title-md num" style="color:var(--brand-secondary);">${days} ${escapeHtml(t('daysUnit'))}</div>` : ''}
     </div>
     <div class="modal-actions" style="justify-content:center;">
       <button type="button" class="iso-btn iso-btn--secondary iso-act" data-action="wheel-keep">${escapeHtml(t('keepBtn'))}</button>
@@ -1597,6 +1665,16 @@ document.addEventListener('click', async (e) => {
     setSelectedNoticeType(el.getAttribute('data-type'));
     closeSheet();
     renderMainView();
+  } else if (act === 'wheel-purpose-pick') {
+    wheelState.purposeKey = el.getAttribute('data-key') || 'bazar';
+    renderMainView();
+  } else if (act === 'wheel-finish-draw') {
+    openConfirmSheet(t('confirmActionTitle'), t('finishDrawBtn') + '?', () => {
+      wheelState.activeDraw = false;
+      wheelState.stage = 'setup';
+      resetWheelEntriesToMembers();
+      renderMainView();
+    });
   } else if (act === 'wheel-spin') {
     if (!state.isAdmin && !isLocalDevHost()) { openAdminUnlockModal(false); return; }
     spinLuckyWheel((winner, idx) => openWinnerSheet(winner, idx));
@@ -1701,8 +1779,20 @@ document.addEventListener('submit', async (e) => {
       await commitSave(true);
     });
   } else if (kind === 'wheel-setup') {
-    wheelState.purpose = sanitizeText(fd.get('purpose'), 80);
+    const pKey = String(fd.get('purposeKey') || 'bazar');
+    wheelState.purposeKey = pKey;
+    const tMonth = fd.get('targetMonth') ? String(fd.get('targetMonth')) : state.activeMonth;
+    wheelState.targetMonth = tMonth;
+    if (pKey === 'bazar') {
+      wheelState.purpose = `${t('purposeBazar')} — ${formatMonthLabel(tMonth, state.lang)}`;
+    } else if (pKey === 'clean') {
+      wheelState.purpose = t('purposeClean');
+    } else {
+      wheelState.purpose = sanitizeText(fd.get('purpose'), 80) || t('purposeOther');
+    }
     wheelState.durationSec = Math.max(2, Math.min(15, Number(fd.get('durationSec')) || 5));
+    wheelState.totalDrawMembers = wheelState.entries.length;
+    wheelState.activeDraw = true;
     wheelState.stage = 'wheel';
     renderMainView();
   } else if (kind === 'wheel-add-entry') {
